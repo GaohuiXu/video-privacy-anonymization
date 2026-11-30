@@ -1,15 +1,15 @@
 # 当前状态（2026-11-30 终局交付态）
 
-> **交接提示**：当前主力交付已全面切换为 **14B 4 步商用向微调版（`V2_14B` + Track B 加固模块）** 与 **1.3B 轻量备选版**；早期 `1.3B 10k 30 步 / 50 步` 历史基线按规则原数字完整保留在文末「历史基线与演进归档」，**请勿将其作为当前开发起点**。仓库正按**方案 A（一体化交付仓）**收口：文档与交接规范已齐备，待将发布分支 `release/v2-14b-p0` 核心源码合入 `src/` 并将模型权重与资产库挂载至共享只读目录 `$PIPELINE_SHARED`（见 [PATHS.md](PATHS.md)）。
+> **交接提示**：当前主力交付为 **14B 4 步商用向微调版（含多人分轨与 Fail-Closed 加固）** 与 **1.3B 低显存备选权重**；早期 `1.3B 10k 30 步 / 50 步` 历史基线按规则原数字完整保留在文末「历史基线与演进归档」，**请勿将其作为当前开发起点**。仓库已完成一体化交付收口：核心源码、依赖清单与图库 JSON 元数据已全环境变量解耦落地至 `src/`，大体积自研 LoRA、参考图库与公共权重已按 [PATHS.md](PATHS.md) 规范部署至共享只读目录 `$PIPELINE_SHARED`。
 
 ---
 
 ## 一、当前主力工作点
 
-- **旗舰主力（14B）**：`Wan2.1-VACE-14B-LightX2V`（Apache-2.0，FP8 冻结基座）+ 旁路 `bf16` LoRA（`stage3_14b_v3_early/step_01000.pt`，`rank=32`，3,067 万参数，913 段纯商用 `open-sora-pexels-45k` 跨帧自监督训练，与 Charades/HARPER 测试域零重叠）。
-  - **条件与推理**：粗掩码涂黑 + 去人脸 65 点 DWPose WholeBody 骨架（代码层硬清零 23–90 号 68 点人脸）+ `asset_bank_v3`（150 张纯白底站立净池，按抗弯腰校准 `sh/torso` 匹配体型、桶内性别 50/50 独立随机）+ 无外貌动作描述（`captions_noapp` / CLI `--auto-caption`）；**4 步推理**（`CFG=1.0`，前 2 步时间步门控 `[0.75, 0.75, 0, 0]`，SageAttention 2.2 + `torch.compile(dynamic=True)` + 480p 面积封顶 + VAE 分块）。
+- **旗舰主力（14B）**：`Wan2.1-VACE-14B-LightX2V`（Apache-2.0，FP8 冻结基座）+ 旁路 `bf16` LoRA（`$PIPELINE_SHARED/weights/lora/wan21_vace_14b_lora.pt`，`rank=32`，3,067 万参数，913 段纯商用 `open-sora-pexels-45k` 跨帧自监督训练，与 Charades/HARPER 测试域零重叠）。
+  - **条件与推理**：粗掩码涂黑 + 去人脸 65 点 DWPose WholeBody 骨架（`src/pipeline/wholebody_pose.py` 硬清零并断言 23–90 号 68 点人脸）+ 150 人纯白底站立参考图库（`$PIPELINE_SHARED/asset_bank/`，按抗弯腰校准 `sh/torso` 匹配体型、桶内性别 50/50 独立随机）+ 无外貌动作描述（`captions_noapp` / CLI `--auto-caption`）；**4 步推理**（`CFG=1.0`，前 2 步时间步门控 `[0.75, 0.75, 0, 0]`，SageAttention 2.2 + `torch.compile(dynamic=True)` + 480p 面积封顶 + VAE 分块）。
   - **实证推荐部署组合**：默认开启 **`三档背影朝向 + sh/torso 校正 + Fail-Closed 漏检与全画面人脸兜底`**；零训练顺序双 pass 多人渲染仅用于**空间分离的多人/镜面场景**，紧密交互重叠多人须留待后续 `P0-1b` 多参考图联合微调。
-- **低显存备选（1.3B）**：`Wan2.1-VACE-1.3B`（Apache-2.0）+ 同源 913 段商用 LoRA（`stage3_13b_v3/step_03000.pt`，峰值 `9.4–12.3 GiB`，12 GB 显卡可部署；目前通过独立推理脚本调用，尚未合入 `cli_anonymize_v2.py`）。
+- **低显存备选（1.3B）**：`Wan2.1-VACE-1.3B`（Apache-2.0）+ 同源 913 段商用 LoRA（`$PIPELINE_SHARED/weights/lora/wan21_vace_13b_lora.pt`，峰值 `9.4–12.3 GiB`，12 GB 显卡可部署；尚未合入 `src/cli_anonymize.py`）。
 - **单卡效率与吞吐（RTX 4090 24 GB）**：
   - 14B 单窗（49 帧 / 6.1 s）：稳态 **`28.8–30.4 s/窗`**，峰值显存 **`21.16–21.24 GiB`**（`≤ 21.5 GiB`，0 OOM）；
   - 1,145 窗批量生产实测 **`9.66 GPU-h`**（较旧 `R0` `45.55 GPU-h` 提速 **4.7×**）；1 小时单人视频单卡约 `5.0 h`，4 卡并行处理 10 小时约 `12.4 h`（仅计单人纯生成）。
@@ -50,13 +50,13 @@
 
 ## 三、待办（下一棒演进与商业上线前清单）
 
-0. **仓库与部署收口（方案 A · 当前最高优先）**：
-   - 将发布分支 `release/v2-14b-p0` 核心源码、依赖清单（`requirements_proto_v2.txt`）与图库 JSON 元数据合入本仓库 `src/`，并将脚本中默认路径全部抽离为环境变量（`$PIPELINE_SHARED` / `$WEIGHTS_DIR` / `$DATA_ROOT`）；
-   - 将不可替代自研二进制资产（14B/1.3B LoRA、资产库 v3 图片、可选 16 GB 训练缓存）及公共权重统一存放于共享只读目录 `$PIPELINE_SHARED`（`chmod -R a+rX`），详细步骤见 [服务器代码与产线交接手册 §2](reports/2026-11-30_隐私数据管线_服务器代码与产线交接手册.md)。
+0. **仓库与部署收口（已完成）**：
+   - 核心源码（`src/cli_anonymize.py`、`src/pipeline/`、`src/train/`、`src/eval/`）、依赖清单（`src/requirements.txt`）、冒烟脚本（`src/smoke_test.sh`）与图库 JSON 元数据已采用无版本号命名落地本仓库，全部路径通过环境变量解耦且零敏感信息残留；
+   - 自研 LoRA 权重、150 人参考图库、全部运行时/评测权重、16 GB 训练缓存与数据源已统一部署至共享只读目录 `$PIPELINE_SHARED`（`chmod -R a+rX`），详见 [PATHS.md](PATHS.md) 与 [服务器部署与产线交接手册 §2](reports/2026-11-30_隐私数据管线_服务器代码与产线交接手册.md)。
 1. **`P0-4a` 商用开源协议与素材许可清零（闭源上线前必做）**：将 `YOLO11x`（`AGPL-3.0`）替换为 Apache-2.0 检测器（`RT-DETR` / `D-FINE` / `YOLOX`），在 60 段 + HARPER 回归召回率差 `≥ −0.5 pts`；核查/替换 `SCRFD / ArcFace`（InsightFace 多数预训练权重限非商用）与 `Qwen3-VL`；法务确认 `Pexels License` 与 `SDXL Open RAIL++-M`。
 2. **`P0-1b` 紧密重叠多人联合微调（规模量产必做）**：从 `pexels_45k/stage3_mp4/` 补采 20–30% 双人/多人室内动作视频，通过多参考图/分轨条件联合微调 14B LoRA，治愈 `2NXFV / SH6MU` 重叠多人覆写掉分与边缘残色。
-3. **`P0-4b` 资产库扩容至千人级（规模量产必做）**：将 `asset_bank_v3` 从 150 张扩至 `≥ 1,000` 张（沿用 DWPose 双脚踝质检 + 几何扫描），并预留正/侧/背多视角扩展接口。
-4. **`P1` 效用与体验打磨**：① 匿名视频用强教师自动重标 + 混入公开数据回放消除 Fine-tune 20% 差距；② 扩充暗光/逆光样本改善前景亮度匹配压低 `kd_dino`；③ 接入语音脱敏替代默认静音（`audio_policy=stripped_silent`）；④ 末帧自回归长视频续写稳定侧脸微细节；⑤ 将 1.3B 轻量版合入 `cli_anonymize_v2.py` 做简单/难例分级降本路由。
+3. **`P0-4b` 资产库扩容至千人级（规模量产必做）**：基于 `src/pipeline/asset_bank.py` 将参考图库从 150 张扩至 `≥ 1,000` 张（沿用 DWPose 双脚踝质检 + 几何扫描），并预留正/侧/背多视角扩展接口。
+4. **`P1` 效用与体验打磨**：① 匿名视频用强教师自动重标 + 混入公开数据回放消除 Fine-tune 20% 差距；② 扩充暗光/逆光样本改善前景亮度匹配压低 `kd_dino`；③ 接入语音脱敏替代默认静音（`audio_policy=stripped_silent`）；④ 末帧自回归长视频续写稳定侧脸微细节；⑤ 将 1.3B 轻量版合入 `src/cli_anonymize.py` 做简单/难例分级降本路由。
 
 ---
 
