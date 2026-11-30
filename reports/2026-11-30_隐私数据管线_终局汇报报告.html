@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>视频人物隐私匿名化管线 · 结项汇报与交付报告</title>
+<style>
+  :root {
+    --bg: #f5f7fb;
+    --surface: #ffffff;
+    --surface-soft: #f8fafc;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
+    --text-muted: #475569;
+    --text-light: #64748b;
+    --primary: #1d4ed8;
+    --primary-light: #3b82f6;
+    --primary-bg: #eff6ff;
+    --primary-border: #bfdbfe;
+    --green: #059669;
+    --green-bg: #ecfdf5;
+    --green-border: #a7f3d0;
+    --amber: #b45309;
+    --amber-bg: #fffbeb;
+    --amber-border: #fde68a;
+    --red: #dc2626;
+    --red-bg: #fef2f2;
+    --red-border: #fecaca;
+    --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05);
+    --shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+    --radius: 13px;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    line-height: 1.6;
+    font-size: 14.5px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Top Bar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    padding: 9px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .topbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 14.5px;
+    color: var(--text);
+  }
+  .brand-dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: var(--primary);
+    box-shadow: 0 0 0 4px var(--primary-bg);
+    flex-shrink: 0;
+  }
+  .topbar-brand span.sub { font-weight: 500; color: var(--text-light); font-size: 12.8px; }
+  .topbar-actions { display: flex; align-items: center; gap: 8px; }
+  .btn {
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    padding: 5px 12px;
+    border-radius: 7px;
+    font-size: 12.8px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.14s ease;
+  }
+  .btn:hover { background: var(--surface-soft); border-color: var(--primary-light); color: var(--primary); }
+  .btn.btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .btn.btn-primary:hover { background: #1e40af; color: #fff; }
+  .btn.active { background: var(--primary-bg); border-color: var(--primary); color: var(--primary); }
+
+  /* Page Layout */
+  .layout {
+    display: grid;
+    grid-template-columns: 236px minmax(0, 1fr);
+    max-width: 1400px;
+    margin: 0 auto;
+    gap: 22px;
+    padding: 20px 22px 96px;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    position: sticky;
+    top: 64px;
+    align-self: start;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 15px 12px;
+    box-shadow: var(--shadow-sm);
+    max-height: calc(100vh - 86px);
+    overflow-y: auto;
+  }
+  .sidebar-title {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
+    color: var(--text-light); margin: 0 0 8px 8px; text-transform: uppercase;
+  }
+  .toc { list-style: none; padding: 0; margin: 0; }
+  .toc li { margin: 2px 0; }
+  .toc a {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 9px; border-radius: 7px; color: var(--text-muted);
+    text-decoration: none; font-size: 13px; border-left: 3px solid transparent;
+    transition: all 0.14s ease;
+  }
+  .toc a .t { font-size: 11px; color: var(--text-light); background: var(--surface-soft); padding: 1px 6px; border-radius: 9px; }
+  .toc a:hover { background: var(--surface-soft); color: var(--primary); }
+  .toc a.active { background: var(--primary-bg); color: var(--primary); font-weight: 600; border-left-color: var(--primary); }
+  .toc a.active .t { background: #dbeafe; color: var(--primary); }
+  .toc-sep { margin: 8px 8px; border-top: 1px solid var(--border); }
+  .sidebar-note {
+    margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border);
+    font-size: 11.8px; color: var(--text-light); line-height: 1.55;
+  }
+
+  /* Main Column */
+  main { min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+  section.card, .hero {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px 26px;
+    box-shadow: var(--shadow-sm);
+  }
+  .hero {
+    background: linear-gradient(135deg, #ffffff 0%, #f1f6ff 100%);
+    border-color: var(--primary-border);
+    box-shadow: var(--shadow);
+  }
+
+  .badge-row { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+  .badge {
+    display: inline-flex; align-items: center; padding: 3px 10px;
+    border-radius: 999px; font-size: 11.8px; font-weight: 600;
+  }
+  .badge-blue { background: var(--primary-bg); color: var(--primary); border: 1px solid var(--primary-border); }
+  .badge-slate { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+  .badge-green { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+
+  .hero h1 { margin: 0 0 10px; font-size: 26px; line-height: 1.28; letter-spacing: -0.02em; }
+  .hero .lead { margin: 0 0 18px; font-size: 15px; color: var(--text-muted); max-width: 960px; }
+
+  /* KPI 3-col */
+  .kpi-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .kpi {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 15px 16px; box-shadow: var(--shadow-sm);
+  }
+  .kpi-label { font-size: 12.2px; color: var(--text-light); font-weight: 600; margin-bottom: 5px; }
+  .kpi-val { font-size: 23px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .kpi-val.blue { color: var(--primary); }
+  .kpi-val.green { color: var(--green); }
+  .kpi-sub { font-size: 12.4px; color: var(--text-muted); margin-top: 6px; line-height: 1.5; }
+
+  /* Section Header */
+  .sec-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 14px; padding-bottom: 10px;
+    border-bottom: 1px solid var(--border); flex-wrap: wrap;
+  }
+  .sec-head h2 { margin: 0; font-size: 19px; display: flex; align-items: center; gap: 9px; color: var(--text); }
+  .sec-num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; border-radius: 7px;
+    background: var(--primary); color: #fff; font-size: 13px; font-weight: 700; flex-shrink: 0;
+  }
+  .sec-tag { font-size: 12.5px; color: var(--text-light); font-weight: 500; }
+  h3 { font-size: 14.8px; margin: 14px 0 8px; color: var(--text); }
+  p { margin: 0 0 8px; color: var(--text-muted); }
+
+  /* Grids & Cards */
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .grid-split-64 { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; align-items: start; }
+  .grid-split-62 { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; align-items: start; }
+
+  .box {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 13px 14px;
+    background: var(--surface-soft);
+  }
+  .box.hl { background: var(--primary-bg); border-color: var(--primary-border); }
+  .box.ok { background: var(--green-bg); border-color: var(--green-border); }
+  .box.warn { background: var(--amber-bg); border-color: var(--amber-border); }
+  .box.bad { background: #fffafa; border-color: var(--red-border); }
+  .box h4 {
+    margin: 0 0 6px; font-size: 13.8px; color: var(--text);
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .box p, .box li { font-size: 12.8px; color: var(--text-muted); line-height: 1.52; }
+  .box ul { margin: 4px 0 0; padding-left: 16px; }
+  .box li { margin-bottom: 3px; }
+
+  .pill { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; white-space: nowrap; }
+  .pill-blue { background: #dbeafe; color: var(--primary); }
+  .pill-green { background: #d1fae5; color: var(--green); }
+  .pill-amber { background: #fef3c7; color: var(--amber); }
+  .pill-red { background: #fee2e2; color: var(--red); }
+
+  /* Static 5-step pipeline */
+  .pipe-5 {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+    margin: 8px 0 14px;
+  }
+  .pipe-node {
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--primary);
+    border-radius: 9px;
+    padding: 10px 11px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .pipe-node::after {
+    content: "→";
+    position: absolute;
+    right: -10px; top: 44%;
+    font-size: 13px; font-weight: 800; color: var(--primary-light);
+    background: var(--surface); border-radius: 50%;
+    width: 16px; height: 16px;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 2;
+  }
+  .pipe-node:last-child::after { display: none; }
+  .pipe-node .st { font-size: 11.2px; font-weight: 700; color: var(--primary); }
+  .pipe-node .fn { font-size: 13px; font-weight: 700; color: var(--text); line-height: 1.3; }
+  .pipe-node .md { font-size: 11.8px; color: var(--text-muted); line-height: 1.45; }
+  .pipe-node .md b { color: var(--text); }
+
+  /* Figures */
+  figure {
+    margin: 0;
+    padding: 8px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 6px;
+    cursor: zoom-in;
+    transition: opacity 0.14s;
+  }
+  figure img:hover { opacity: 0.94; }
+  figcaption {
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.48;
+  }
+  .col-bar {
+    display: grid;
+    gap: 4px;
+    margin-bottom: 6px;
+    font-size: 11.2px;
+    text-align: center;
+  }
+  .col-bar span {
+    background: #e2e8f0;
+    color: #1e293b;
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-weight: 600;
+  }
+  .col-bar span.hl { background: var(--primary); color: #fff; }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 9px; margin: 8px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--surface); }
+  th, td { padding: 8px 11px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  th { background: #f8fafc; font-weight: 700; font-size: 12.4px; color: var(--text); white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  tr.row-hl { background: #f0f7ff; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .c-blue { color: var(--primary); font-weight: 700; }
+  .c-green { color: var(--green); font-weight: 700; }
+  .c-amber { color: var(--amber); font-weight: 700; }
+  .c-red { color: var(--red); font-weight: 700; }
+
+  /* Charts */
+  .chart-panel {
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .chart-top {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; margin-bottom: 8px; flex-wrap: wrap;
+  }
+  .chart-title { font-size: 13.6px; font-weight: 700; color: var(--text); }
+  .chart-sub { font-size: 11.6px; color: var(--text-light); }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11.5px; color: var(--text-muted); margin-bottom: 6px; }
+  .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 4px; vertical-align: middle; }
+  .mini-toggle {
+    border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-muted);
+    padding: 3px 9px; border-radius: 6px; font-size: 11.5px; font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+  .mini-toggle.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+  /* Footnote / concept bar */
+  .def-strip {
+    display: flex; flex-wrap: wrap; gap: 12px;
+    background: var(--surface-soft); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 12px; font-size: 12.2px; color: var(--text-muted);
+    margin-bottom: 12px;
+  }
+  .def-strip strong { color: var(--text); }
+  .footnote { font-size: 11.6px; color: var(--text-light); margin-top: 8px; line-height: 1.5; }
+
+  /* Appendix (reading mode only) */
+  .appendix-zone {
+    background: var(--surface);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+  }
+  details.acc {
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--surface-soft);
+    margin: 9px 0;
+    overflow: hidden;
+  }
+  details.acc summary {
+    padding: 10px 14px; font-weight: 700; font-size: 13.2px; cursor: pointer;
+    color: var(--text); list-style: none; display: flex; justify-content: space-between;
+  }
+  details.acc summary::-webkit-details-marker { display: none; }
+  details.acc summary::after { content: "展开 ▾"; font-size: 11.8px; color: var(--primary); }
+  details.acc[open] summary::after { content: "收起 ▴"; }
+  details.acc .acc-body { padding: 6px 14px 14px; border-top: 1px solid var(--border); background: var(--surface); font-size: 12.8px; }
+
+  .code-block {
+    position: relative; background: #0f172a; color: #e2e8f0;
+    border-radius: 8px; padding: 12px 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px; line-height: 1.55; overflow-x: auto; margin: 8px 0;
+  }
+  .copy-btn {
+    position: absolute; top: 8px; right: 8px;
+    background: rgba(255, 255, 255, 0.14); color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 5px;
+    padding: 3px 8px; font-size: 11px; cursor: pointer; font-family: inherit;
+  }
+  .copy-btn:hover { background: rgba(255, 255, 255, 0.28); }
+
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9em; background: #f1f5f9; color: #0f172a; padding: 1px 4px; border-radius: 4px;
+  }
+
+  /* Lightbox & Tooltip */
+  .lightbox {
+    display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.92);
+    z-index: 9999; padding: 24px; align-items: center; justify-content: center;
+    flex-direction: column; cursor: zoom-out;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-width: 95vw; max-height: 85vh; border-radius: 7px; background: #fff; }
+  .lightbox-cap { margin-top: 10px; color: #e2e8f0; font-size: 13px; text-align: center; max-width: 960px; }
+  .svg-tooltip {
+    position: fixed; pointer-events: none; z-index: 500;
+    background: rgba(15, 23, 42, 0.95); color: #f8fafc;
+    padding: 7px 10px; border-radius: 7px; font-size: 11.8px; line-height: 1.48;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28); display: none; max-width: 280px;
+  }
+
+  /* Presentation Mode (9 slides only, appendix excluded) */
+  body.present-mode { background: #e9eef5; font-size: 15px; }
+  body.present-mode .layout { display: block; max-width: 1280px; padding: 14px 22px 84px; }
+  body.present-mode .sidebar, body.present-mode .appendix-zone { display: none !important; }
+  body.present-mode .slide-unit { display: none; }
+  body.present-mode .slide-unit.slide-active { display: block; animation: fadeSlide 0.2s ease; }
+  body.present-mode section.card, body.present-mode .hero { padding: 24px 28px; box-shadow: var(--shadow); }
+  @keyframes fadeSlide { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  .present-dock {
+    display: none; position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    z-index: 200; background: rgba(15, 23, 42, 0.92); color: #fff;
+    padding: 7px 14px; border-radius: 999px; box-shadow: 0 8px 26px rgba(15, 23, 42, 0.35);
+    align-items: center; gap: 10px; backdrop-filter: blur(8px);
+  }
+  body.present-mode .present-dock { display: flex; }
+  .dock-btn {
+    border: none; background: rgba(255, 255, 255, 0.14); color: #fff;
+    padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+  .dock-btn:hover { background: rgba(255, 255, 255, 0.28); }
+  .dock-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .dock-dots { display: flex; gap: 5px; align-items: center; }
+  .dock-dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.3); cursor: pointer; border: none; padding: 0; }
+  .dock-dot.active { width: 20px; border-radius: 999px; background: #60a5fa; }
+  .dock-label { font-size: 12px; color: #cbd5e1; white-space: nowrap; }
+
+  @media (max-width: 1080px) {
+    .layout { grid-template-columns: 1fr; padding: 12px 12px 80px; }
+    .sidebar { position: static; max-height: none; }
+    .kpi-grid-3, .grid-4, .grid-3, .grid-2, .grid-split-64, .grid-split-62, .pipe-5 { grid-template-columns: 1fr; }
+    .pipe-node::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -12px; transform: translateX(-50%); }
+  }
+  @media print {
+    .topbar, .sidebar, .present-dock, .lightbox, .copy-btn { display: none !important; }
+    .layout { display: block; padding: 0; }
+    section.card, .hero { break-inside: avoid; box-shadow: none; }
+    body.present-mode .slide-unit { display: block !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-brand">
+    <span class="brand-dot"></span>
+    <span>视频人物隐私匿名化管线 · 结项汇报与交付报告</span>
+    <span class="sub">｜ 项目汇报（9 页 · 约 13 分钟）</span>
+  </div>
+  <div class="topbar-actions">
+    <button class="btn active" id="btnReadMode" onclick="setMode(false)">阅读模式</button>
+    <button class="btn btn-primary" id="btnPresentMode" onclick="setMode(true)">投屏模式 (P)</button>
+    <button class="btn" onclick="window.print()">导出 PDF</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-title">汇报目录 · 共 13 分钟</div>
+    <ul class="toc" id="tocList">
+      <li><a href="#p1" class="active"><span>P1. 项目概述与核心结论</span><span class="t">1m</span></a></li>
+      <li><a href="#p2"><span>P2. 业务背景与技术路线</span><span class="t">1m</span></a></li>
+      <li><a href="#p3"><span>P3. 管线架构与模型输入</span><span class="t">2m</span></a></li>
+      <li><a href="#p4"><span>P4. 微调、门控与体型匹配</span><span class="t">2m</span></a></li>
+      <li><a href="#p5"><span>P5. 14B 与 1.3B 性能成本</span><span class="t">1m</span></a></li>
+      <li><a href="#p6"><span>P6. 重建效果与现存局限</span><span class="t">1.5m</span></a></li>
+      <li><a href="#p7"><span>P7. 隐私保护能力验收</span><span class="t">2m</span></a></li>
+      <li><a href="#p8"><span>P8. 下游真实训练效用</span><span class="t">1.5m</span></a></li>
+      <li><a href="#p9"><span>P9. 交付物与上线前整改</span><span class="t">1m</span></a></li>
+      <li class="toc-sep"></li>
+      <li><a href="#appendix"><span>技术与交接附录</span><span class="t">查阅</span></a></li>
+    </ul>
+    <div class="sidebar-note">
+      <div><strong>汇报日期</strong>：2026-11-30</div>
+      <div><strong>交付模型</strong>：14B 主力版 + 1.3B 轻量版</div>
+      <div style="margin-top:6px;">按 <code>P</code> 键切换投屏翻页（附录不占投屏页）；点击图片可全屏放大。</div>
+    </div>
+  </aside>
+
+  <main>
+
+    <!-- P1: COVER & EXECUTIVE SUMMARY -->
+    <div class="hero slide-unit slide-active" id="p1" data-title="P1. 项目概述与核心结论">
+      <div class="badge-row">
+        <span class="badge badge-blue">主力交付：Wan2.1-VACE-14B-LightX2V（4 步商用向微调版）</span>
+        <span class="badge badge-slate">轻量备选：Wan2.1-VACE-1.3B（低显存版）</span>
+        <span class="badge badge-green">训练域与家庭测试域零重叠</span>
+      </div>
+      <h1>视频人物隐私匿名化管线：阶段成果与工程交付</h1>
+      <p class="lead">
+        针对家庭与具身机器人场景视频，构建了一套基于条件视频生成的人物替换管线：在保留原始场景背景、物体交互与人体动作结构的前提下，将视频中的真实人物替换为虚构人物，兼顾跨视频外观匿名化与下游视觉模型训练可用性。
+      </p>
+
+      <div class="kpi-grid-3">
+        <div class="kpi">
+          <div class="kpi-label">推理效率（单张 RTX 4090）</div>
+          <div class="kpi-val blue">29–30 s / 窗</div>
+          <div class="kpi-sub">每窗 49 帧（6.1 秒视频），推理峰值显存 <strong>21.2 GiB</strong>；单窗较早期 1.3B 方案提速约 <strong>4×</strong>，批量处理 1,145 窗共耗 <strong>9.66 GPU 小时</strong>。</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">视觉外观匿名化（60 段 × 3 种子）</div>
+          <div class="kpi-val green">AUC 0.513 / 0.534</div>
+          <div class="kpi-sub">纯人体内部 / 去背景全身跨视频关联接近 <code>0.500</code> 随机水平；人脸 1:1 误认率 <strong>0.58%</strong>；5 个外观与换衣预训练模型压至 <strong>0.519–0.566</strong>（生成库互查）。</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">下游训练可用性（1,145 窗生产）</div>
+          <div class="kpi-val blue">真实视频的 78%–98%</div>
+          <div class="kpi-sub"><code>YOLO26n-Pose</code> 从零训练达真实视频家庭姿态 <strong>78.2%</strong>、COCO 检测 <strong>97.5%</strong>（模糊/涂灰均为 <strong>0.000</strong>）；动作探针达真实视频 <strong>96.1%</strong>。</div>
+        </div>
+      </div>
+
+      <div class="box" style="margin-top:14px;">
+        <p style="margin:0;">
+          <strong>评测边界说明</strong>：① 本方案主张切断面部与全身视觉外观的跨视频身份关联，不主张绝对不可识别——为保留动作结构而保留的步态运动学特征仍有约 <code>0.60–0.61</code> 的跨段关联下界；② 核心双下游与基线 60 段数据基于 14B 主力版（<code>V2_14B</code>）完成，多人分轨与 Fail-Closed 加固版（<code>V2_14B_P0</code>）亦已完成全量 180 段与 HARPER 6 序列验证（<strong>0.00% 漏检原脸透传</strong>）并划定零训练顺序双 pass 仅适用于空间分离多人/镜面的边界；③ 训练使用 913 段 Pexels-45k 室内视频，与 Charades 家庭测试集及 HARPER 机器人测试集零重叠。
+        </p>
+      </div>
+    </div>
+
+    <!-- P2: BACKGROUND & ROUTE -->
+    <section class="card slide-unit" id="p2" data-title="P2. 业务背景与技术路线">
+      <div class="sec-head">
+        <h2><span class="sec-num">2</span> 业务背景与技术路线对比</h2>
+        <span class="sec-tag">为何选择“输入端去外观 + 生成式人物替换”</span>
+      </div>
+
+      <p>家庭与机器人采集的真实视频包含人脸与外貌特征，受隐私合规约束难以直接存储和流转训练。我们对比了四类常见匿名化路线：</p>
+
+      <div class="grid-4" style="margin:10px 0 14px;">
+        <div class="box bad">
+          <h4>涂黑 / 灰化遮挡 <span class="pill pill-red">结构破坏</span></h4>
+          <p>直接抹除人体像素。COCO 图像冻结姿态精度降至 <strong>0.015–0.034</strong>，手物交互丢失，下游检测与姿态模型从零训练无法收敛（<strong>0.000</strong>）。</p>
+        </div>
+        <div class="box bad">
+          <h4>全身重度模糊 <span class="pill pill-red">无法监督</span></h4>
+          <p>对人体施加强模糊。COCO 图像冻结姿态仅 <strong>0.143</strong>，全身再识别仍残留 <strong>20.1%</strong>（随机 0.1%），下游从零训练同样为 <strong>0.000</strong>。</p>
+        </div>
+        <div class="box warn">
+          <h4>仅遮人脸 / 仅留骨架 <span class="pill pill-amber">风险或受限</span></h4>
+          <p>仅遮人脸时身体衣着完整保留，文献显示换衣全身再识别 mAP 仍有 <strong>70–90%</strong>；仅留骨架限制下游任务类型，且 3D 骨架步态再识别约 <strong>80%</strong>。</p>
+        </div>
+        <div class="box hl">
+          <h4>生成式人物替换 <span class="pill pill-green">采用路线</span></h4>
+          <p>在输入端物理移除原人像素与外貌文本，仅保留膨胀掩码与去人脸骨架，由视频生成模型依据虚构参考图重绘人物并贴回原背景。</p>
+        </div>
+      </div>
+
+      <h3>三条核心设计原则</h3>
+      <div class="grid-3">
+        <div class="box">
+          <h4>1. 输入端剥离真实外观</h4>
+          <p>隐私隔离不依赖训练期对抗损失，而是依靠输入端不提供真实外观信息：掩码向外膨胀覆盖衣物边缘与发际线，骨架剔除全部 68 点人脸轮廓，文本剔除所有外貌描述。</p>
+        </div>
+        <div class="box">
+          <h4>2. 外源虚构参考图驱动</h4>
+          <p>不截取任何真人图片，使用文生图模型离线合成并经人工复核的 150 张纯白底站立全身参考图指定生成外貌，避免转移肖像权风险并保证长视频跨窗人物一致。</p>
+        </div>
+        <div class="box">
+          <h4>3. 漏检强制兜底（Fail-Closed）</h4>
+          <p>为避免极端暗光或遮挡导致的单帧漏检使原人画面直接透传，引入追踪时序插值、低置信度疑似区域与全画面原片人脸模糊兜底，以及生成后人脸比对复核。</p>
+        </div>
+      </div>
+      <div class="footnote">注：涂黑/模糊的冻结姿态与 20.1% 全身识别来自图像级基线评估；0.000 来自视频下游从零训练评估；仅遮人脸与 3D 骨架步态数据引自 ReGenHuman 与 NTU60 相关文献。</div>
+    </section>
+
+    <!-- P3: PIPELINE ARCHITECTURE & GENERATOR INPUTS -->
+    <section class="card slide-unit" id="p3" data-title="P3. 管线架构与模型输入">
+      <div class="sec-head">
+        <h2><span class="sec-num">3</span> 端到端管线架构与生成模型输入机制</h2>
+        <span class="sec-tag">五阶段职责划分 · 生成器 4 路输入与推理使用方式</span>
+      </div>
+
+      <div class="pipe-5">
+        <div class="pipe-node">
+          <div class="st">阶段 1 · 检测追踪与抠图</div>
+          <div class="fn">分离多人轨迹与粗掩码</div>
+          <div class="md"><b>YOLO11x</b>（人体检测）<br><b>ByteTrack</b>（多目标追踪）<br><b>SAM 2.1</b>（视频实例分割）</div>
+        </div>
+        <div class="pipe-node">
+          <div class="st">阶段 2 · 条件与文本脱敏</div>
+          <div class="fn">去人脸骨架 + 纯动作句</div>
+          <div class="md"><b>DWPose 133点</b>（全身骨架，剔除 68 点人脸）<br><b>Qwen3-VL-8B</b>（自动无外貌描述）</div>
+        </div>
+        <div class="pipe-node">
+          <div class="st">阶段 3 · 身份与朝向</div>
+          <div class="fn">体型匹配资产与朝向判定</div>
+          <div class="md"><b>参考图库 v3</b>（SDXL 合成 150 张纯白底全身图）<br><b>骨架几何规则</b>（正/侧背/背）</div>
+        </div>
+        <div class="pipe-node">
+          <div class="st">阶段 4 · 视频生成引擎</div>
+          <div class="fn">按条件局部重绘虚拟人</div>
+          <div class="md"><b>Wan2.1-VACE-14B-LightX2V</b>（4 步蒸馏底座）+ <b>LoRA</b><br>加速：FP8 + SageAttn2 + compile</div>
+        </div>
+        <div class="pipe-node">
+          <div class="st">阶段 5 · 兜底与导出</div>
+          <div class="fn">漏检模糊 + 复核 + 封装</div>
+          <div class="md"><b>SCRFD-10G</b>（全画面人脸检测）<br><b>ArcFace</b>（生成后人脸复核）<br>灰度域匹配 + H.264 静音输出</div>
+        </div>
+      </div>
+
+      <h3>生成模型（Wan2.1-VACE-14B-LightX2V）的具体输入与推理使用方式</h3>
+      <figure style="margin-bottom:10px;">
+        <div class="col-bar" style="grid-template-columns: 320fr 320fr 144fr 320fr;">
+          <span>输入来源：原始视频帧</span>
+          <span>输入 ②+③：粗掩码涂黑 + 65 点去人脸骨架 + 原背景</span>
+          <span>输入 ①：纯白底参考图</span>
+          <span class="hl">生成输出：4 步重绘并贴回原背景</span>
+        </div>
+        <img src="../figures/v3_cond_anatomy.jpg" alt="生成模型条件输入与重绘输出示意" onclick="openLightbox(this)">
+        <figcaption>单个推理窗口（49 帧 / 6.1 秒）的实际输入输出示意：掩码内仅保留去人脸的身体、手、脚 65 点骨架，外貌与衣着完全由第 3 列的纯白底虚拟人参考图提供。</figcaption>
+      </figure>
+
+      <div class="grid-4">
+        <div class="box">
+          <h4>4 路条件输入</h4>
+          <p>① 第 0 帧纯白底全身参考图（决定外貌）；② 49 帧条件视频（掩码外原背景、掩码内涂黑叠去人脸骨架）；③ 49 帧二值重绘掩码；④ 文本条件（背影提示 + 无外貌动作描述 + 参考图外貌描述，4 步蒸馏底座 <code>CFG=1.0</code>）。</p>
+        </div>
+        <div class="box">
+          <h4>局部重绘与背景保护</h4>
+          <p>模型走 4 步去噪生成 49 帧视频后，仅对粗掩码区域做 3 px 边缘羽化贴回原始视频，保证掩码外真实环境与交互物体逐像素不变；黑白相机自动触发全帧灰度域匹配。</p>
+        </div>
+        <div class="box">
+          <h4>长视频分窗一致</h4>
+          <p>超过 6.1 秒的视频按 8 fps 切为连续 49 帧窗口；同会话内各窗口固定绑定同一张参考图独立生成，11.75 秒双窗演示实测跨窗全身相似度达 <strong>0.928</strong>。</p>
+        </div>
+        <div class="box">
+          <h4>多人逐轨与漏检兜底</h4>
+          <p>多人场景为不同轨迹分配互斥参考图，按目标由远到近逐轨重绘（未渲染轨在条件图中局部模糊）；末段对低置信度疑似区与全画面原片人脸做模糊兜底，并用 ArcFace 复核泄露。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- P4: CORE MECHANISMS (Q1, Q3, Q4) -->
+    <section class="card slide-unit" id="p4" data-title="P4. 微调、门控与体型匹配">
+      <div class="sec-head">
+        <h2><span class="sec-num">4</span> 核心机制：为何微调、时间步门控与体型匹配</h2>
+        <span class="sec-tag">回答三个关键设计决策的实验依据</span>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:12px;">
+        <!-- Q1: Why & How Fine-tune -->
+        <div class="box" style="display:flex; flex-direction:column; gap:8px;">
+          <h4>1. 为什么必须微调？具体怎么做微调？</h4>
+          <div>
+            <p><strong>为何不能直接零样本使用：</strong></p>
+            <ul>
+              <li><strong>1.3B 零微调结构失效</strong>：预训练基座未对齐“遮挡掩码+骨架”复合条件，会将骨架线误绘为衣物黑色条纹或色块（端到端姿态仅 <code>0.26–0.40</code>）。</li>
+              <li><strong>14B 零微调近景动作漂移</strong>：即使补齐 65 点去人脸细骨架，14B 在弯腰或近景手物交互时仍受预训练先验牵引强行站直，手臂偏移 <code>44–52 px</code>（近景姿态仅 <code>0.229</code>）。</li>
+              <li><strong>旧版 1.3B 微调不可复用</strong>：旧权重训在非商用集且训练时从未输入参考图，推理插入参考图时易失效。</li>
+            </ul>
+          </div>
+          <div style="border-top:1px solid var(--border); padding-top:8px;">
+            <p><strong>跨帧自监督微调方案（913 段可商用向 Pexels 单人视频）：</strong></p>
+            <ul>
+              <li><strong>样本构造</strong>：同视频内取 49 帧动作窗作重建目标，再从窗外相距 ≥35 帧处抽 1 帧抠纯白底全身图，经水平翻转、缩放与光度扰动作参考图。</li>
+              <li><strong>训练范围与策略</strong>：冻结全部主干层，仅微调 VACE 条件块 LoRA；针对 4 步蒸馏底座仅在前 3 个高噪声时间步训练、不触碰末步精绘步。</li>
+              <li><strong>推理身份解耦</strong>：训练只教模型“从参考图读外貌、从骨架读动作”，推理替换为虚构参考图即可切换身份。</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Q3: Gating & Col 4 vs Col 5 -->
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div class="box" style="padding:10px 12px;">
+            <h4>2. 前 2 步时间步门控与列 4 → 列 5 权重调整</h4>
+            <p style="margin-bottom:6px;">4 步全程开启 LoRA 会削弱蒸馏底座高频细节（200 步消融锐度由 <code>796</code> 降至 <code>230</code>）；仅在前 2 个高噪声步开启旁路 <code>bf16 LoRA</code> 锁定动作、后 2 步归零交还底座精绘，锐度回升至 <code>662</code>。</p>
+            <figure style="padding:6px;">
+              <div class="col-bar" style="grid-template-columns: repeat(4, 1fr);">
+                <span>原片</span>
+                <span>零微调 [0,0,0,0]</span>
+                <span>4 步全开 [1,1,1,1]</span>
+                <span class="hl">前 2 步门控 [1,1,0,0]</span>
+              </div>
+              <img src="../figures/v3_gating_4col.jpg" alt="4 步时间步门控消融对比" onclick="openLightbox(this)">
+            </figure>
+          </div>
+
+          <figure style="padding:6px;">
+            <div class="col-bar" style="grid-template-columns: repeat(6, 1fr);">
+              <span>列 1 原片</span>
+              <span>列 2 14B 零微调</span>
+              <span>列 3 14B 600步</span>
+              <span>列 4 14B 1000步 [1,1,0,0]</span>
+              <span class="hl">列 5 14B 1000步 [0.75,0.75,0,0]</span>
+              <span>列 6 1.3B 2500步</span>
+            </div>
+            <img src="../figures/v3_compare_steps.jpg" alt="多步数训练与 14B/1.3B 对比" onclick="openLightbox(this)">
+            <figcaption><strong>列 4 → 列 5 具体改动</strong>：两者为同一个 1,000 步权重，仅将推理前 2 步 LoRA 缩放强度由 <code>1.0</code> 降为 <code>0.75</code>，减少对底座纹理与时序先验的压制，3 段端到端姿态由 <code>0.706</code> 升至 <code>0.734</code>，近景端盘子达 <code>0.707</code>（接近骨架上限 <code>0.725</code>），锐度由 <code>652.5</code> 升至 <code>676.6</code>。</figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <!-- Q4: Why body-build instead of male/female + prompt note -->
+      <div class="box hl">
+        <h4>3. 为什么存在体型差异时，不直接采用“男换男、女换女”？</h4>
+        <div class="grid-2" style="gap:16px; margin-top:4px;">
+          <p style="margin:0;"><strong>隐私权衡（家庭场景约束）</strong>：家庭成员通常仅 2–4 人，性别是强准标识符。若同性别替换，会直接缩小跨视频身份排查空间（早期无控模型 60 段基线原片性别一致率达 <code>62.9%</code>；桶内随机后压降至 <code>44.0%</code>，接近 50% 随机水平）。</p>
+          <p style="margin:0;"><strong>分性别实验定位真实病因</strong>：30 段拆分统计表明，<strong>女换男姿态几乎无损（<code>+0.005</code>）</strong>，仅<strong>男换女全员下降（<code>−0.104</code>）</strong>——根因是宽大粗轮廓强行匹配纤瘦资产产生几何错位（体型匹配后壮硕男姿态回升 <code>+0.186</code>）。因此默认按肩宽/躯干比匹配体型桶、桶内性别 50/50 随机；仅大规模跨户内部训练时提供显式同性别选项。</p>
+        </div>
+        <p class="footnote" style="margin-top:6px; margin-bottom:0;">补充发现：30 段离线文本消融显示，将无外貌动作描述换为通用占位句或纯固定模板会使姿态精度下降 <code>5.0 / 9.7</code> 个百分点，因此 CLI 集成 <code>Qwen3-VL-8B</code> 自动生成无外貌动作描述。</p>
+      </div>
+    </section>
+
+    <!-- P5: 14B vs 1.3B PERFORMANCE & COST -->
+    <section class="card slide-unit" id="p5" data-title="P5. 14B 与 1.3B 性能成本">
+      <div class="sec-head">
+        <h2><span class="sec-num">5</span> 14B 主力版与 1.3B 轻量版：性能、资源与吞吐对比</h2>
+        <span class="sec-tag">两档模型共用 913 段可商用向训练缓存，按显存与画质需求选型</span>
+      </div>
+
+      <div class="table-wrap" style="margin-bottom:14px;">
+        <table>
+          <thead>
+            <tr>
+              <th>维度</th>
+              <th>14B 主力版（推荐交付）</th>
+              <th>1.3B 轻量版（低显存备选）</th>
+              <th>早期旧版 1.3B（历史参照）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="row-hl">
+              <td><strong>基础模型与定位</strong></td>
+              <td><code>Wan2.1-VACE-14B-LightX2V</code>（4 步蒸馏，Apache-2.0）+ 商用向 LoRA<br><strong>已完成全量 60 段隐私、强攻击者与双下游验收</strong></td>
+              <td><code>Wan2.1-VACE-1.3B</code>（Apache-2.0）+ 商用向 LoRA<br>已完成全量训练与小样本验证，适合 12 GB 显卡或分级路由</td>
+              <td><code>Wan2.1-VACE-1.3B</code> + 旧版 LoRA<br>仅作速度与隐私参照基线</td>
+            </tr>
+            <tr>
+              <td><strong>训练数据与许可</strong></td>
+              <td class="c-green">913 段 Pexels-45k 室内单人实拍（与测试集零重叠）</td>
+              <td class="c-green">同左（共用 913 段共享训练缓存）</td>
+              <td>7,313 段 Charades（非商用科研集）</td>
+            </tr>
+            <tr class="row-hl">
+              <td><strong>单窗推理速度（RTX 4090）</strong></td>
+              <td class="c-blue">4 步 · 28.8–30.4 s / 窗（单窗较旧版快约 4×）</td>
+              <td>15–18 步 · 约 28.3–33.5 s / 窗（算子加速同架构）</td>
+              <td>30 步 · 115.1 s / 窗</td>
+            </tr>
+            <tr>
+              <td><strong>推理显存与画质清晰度</strong></td>
+              <td>峰值 <strong>21.2 GiB</strong>（含编译与 VAE 分块）；前景锐度 <strong>575–677</strong>（原片 551）</td>
+              <td>峰值 <strong>9.4–12.3 GiB</strong>；前景锐度约 402</td>
+              <td>峰值 13.5 GiB；前景锐度 246（提速版 164）</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid-2">
+        <div class="box hl">
+          <h4>批量生产吞吐估算（单人纯生成口径）</h4>
+          <p>依据 1,145 窗（约 1.95 小时视频）全量生产实测均速 <strong>30.37 s / 窗</strong>（每窗 6.125 s 视频，共耗 <strong>9.66 GPU 小时</strong>，较旧版 45.55 GPU 小时提速 <strong>4.7×</strong>）：</p>
+          <ul>
+            <li>单张 RTX 4090 处理 <strong>1 小时</strong>单人视频约需 <strong>5.0 小时</strong>；</li>
+            <li>4 张 RTX 4090 并行处理 <strong>10 小时</strong>单人视频约需 <strong>12.4 小时</strong>（约 5,878 窗）。</li>
+          </ul>
+          <p class="footnote" style="margin-top:6px; margin-bottom:0;">口径提醒：上述估算仅计单人纯生成耗时；实际端到端批处理还需叠加前处理提取耗时及多人场景的逐轨倍增开销。训练配置细节见文末附录 B。</p>
+        </div>
+
+        <div class="box">
+          <h4>配套虚拟人参考图库 v3（150 张纯白底站立图）</h4>
+          <p>由 <code>SDXL-base-1.0</code> 离线合成并经全身双脚踝检测与人工逐张复核，保留 <strong>150 张</strong>无畸形、无连帽遮脸的站立全身图（含 40% 东亚面孔，按体型宽瘦比 50/50/50 均衡，支持国内落地与国际评测按需配置采样权重）。</p>
+          <p style="margin-top:8px;"><a href="#appendix-bank" onclick="document.getElementById('appendix-bank').open=true" style="color:var(--primary); font-weight:600; text-decoration:none;">在阅读模式附录 D 查看 150 人完整图库总览 ↗</a></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- P6: VISUAL RESULTS & LIMITATIONS -->
+    <section class="card slide-unit" id="p6" data-title="P6. 重建效果与现存局限">
+      <div class="sec-head">
+        <h2><span class="sec-num">6</span> 实拍重建效果与现存局限</h2>
+        <span class="sec-tag">家庭多场景、背影修复、四足机器人黑白鱼眼及三类边界案例</span>
+      </div>
+
+      <div class="grid-split-64">
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <figure>
+            <div class="col-bar" style="grid-template-columns: repeat(5, 1fr);">
+              <span>坐姿开袋</span>
+              <span>近景端盘</span>
+              <span>镜前站立</span>
+              <span>侧身站立</span>
+              <span>暗光抱枕</span>
+            </div>
+            <img src="../figures/v3_home_5subjects.jpg" alt="5 类家庭室内场景重建对比" onclick="openLightbox(this)">
+            <figcaption><strong>家庭多场景对比</strong>（上排：原片｜中排：早期 1.3B 资产版｜下排：14B 主力版）。14B 在手物交互、衣褶与肤质清晰度上显著优于 1.3B；最右列暗光抱枕同时反映出暗室前景偏亮的光照差异。</figcaption>
+          </figure>
+
+          <div class="grid-2" style="gap:10px;">
+            <figure>
+              <div class="col-bar" style="grid-template-columns: repeat(3, 1fr);">
+                <span>原片背影</span>
+                <span>修复前(翻转)</span>
+                <span class="hl">背影提示修复后</span>
+              </div>
+              <img src="../figures/v3_backview_clean.jpg" alt="背影朝向修复实拍对比" onclick="openLightbox(this)">
+              <figcaption><strong>纯骨架背影朝向修复</strong>：触发背影提示后，两个 180° 翻转片段姿态分别由 0.000 升至 <code>0.784 / 0.399</code>，下排镜中倒影朝向同步修正。</figcaption>
+            </figure>
+
+            <figure>
+              <div class="col-bar" style="grid-template-columns: repeat(4, 1fr);">
+                <span>原片</span>
+                <span>去人脸骨架</span>
+                <span>14B 原输出</span>
+                <span class="hl">灰度匹配后</span>
+              </div>
+              <img src="../figures/v3_harper_clean.jpg" alt="HARPER 四足机器人低机位与黑白鱼眼测试" onclick="openLightbox(this)">
+              <figcaption><strong>HARPER 机器人测试</strong>（行 1 手持低机位 RGB；行 2–3 黑白鱼眼自动去色，检出率 100%，稳态 29.4–30.2 s/序列）。</figcaption>
+            </figure>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div class="box bad">
+            <h4>局限 1 · 极端边缘截断与误检伪影</h4>
+            <p>对应 HARPER 机器人图<strong>第 1 行</strong>：人物被画面边缘大幅截断且骨架残缺时，玻璃反光处误检骨架及边缘遮挡易诱发局部畸变，该序列人体检出率出现下降。</p>
+          </div>
+          <div class="box warn">
+            <h4>局限 2 · 暗光前景亮度与分布距离偏高</h4>
+            <p>对应家庭多场景图<strong>最右列暗光抱枕</strong>与 HARPER 机器人图<strong>第 2 行黑白鱼眼</strong>：暗光房间中重绘人像偏亮、黑白鱼眼大厅中白色运动鞋略偏亮，这是原片与生成片视觉分布距离偏高的主因。</p>
+          </div>
+          <div class="box ok">
+            <h4>局限 3 · 多人干扰与实证适用边界</h4>
+            <p>60 段基线最差 5 例中有 4 例为双人/镜面。全量 180 段与 HARPER 6 序列验证已达成 <strong>0.00% 漏检原脸透传</strong>并治愈原全部 5 个重灾区；同时实证零训练顺序双 pass 仅适用于空间分离多人/镜面，紧密交互重叠双人须转 <code>P0-1b</code> 多参考图联合微调。</p>
+          </div>
+          <div class="box">
+            <h4>长视频跨窗细节说明</h4>
+            <p>11.75 秒双窗演示跨窗全身一致性达 <strong>0.928</strong>、接缝无闪切，但因各窗独立生成（非自回归续帧），侧脸局部微细节仍有轻微变动。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- P7: PRIVACY EVALUATION -->
+    <section class="card slide-unit" id="p7" data-title="P7. 隐私保护能力验收">
+      <div class="sec-head">
+        <h2><span class="sec-num">7</span> 隐私保护能力验收：评估体系、结果与边界解读</h2>
+        <span class="sec-tag">60 段 / 20 人 × 3 种子 · 外观与换衣识别压至近随机，明确步态下界</span>
+      </div>
+
+      <div class="def-strip">
+        <span><strong>跨段·生成库</strong>：匿名段在其余 59 个匿名段中检索同一人</span>
+        <span><strong>跨段·对原片</strong>：匿名段反查其余 59 个原始视频</span>
+        <span><strong>同源</strong>：匿名段反查同一段原视频</span>
+        <span><strong>纯骨架步态基线</strong>：完全不看图像像素，仅看 17 点骨架序列（AUC 约 0.61）</span>
+      </div>
+
+      <div class="grid-split-62">
+        <div class="chart-panel">
+          <div class="chart-top">
+            <div>
+              <div class="chart-title">跨视频身份检索 AUC 统一对比（越低越安全 · 0.500 = 随机水平）</div>
+              <div class="chart-sub">常规 OSNet / DINOv2 与 9 个预训练重识别模型分组结果（60 段 × 3 种子）</div>
+            </div>
+            <div>
+              <button class="mini-toggle active" id="btnP7Gen" onclick="renderPrivacyUnified('cross_gen')">跨段 · 生成库</button>
+              <button class="mini-toggle" id="btnP7Raw" onclick="renderPrivacyUnified('cross_raw')">跨段 · 对原片</button>
+            </div>
+          </div>
+          <div id="privacyUnifiedSvg"></div>
+          <div class="footnote" id="p7ChartNote"></div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div class="box">
+            <h4>60 段 × 3 种子核心指标对照（14B 主力版 vs 旧版 1.3B）</h4>
+            <div class="table-wrap" style="margin:6px 0 2px;">
+              <table style="font-size:12px;">
+                <thead>
+                  <tr><th>评估指标</th><th class="num">旧版 1.3B</th><th class="num">14B 主力</th><th>客观解读</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>纯人体内部跨段 AUC ↓</td><td class="num">0.597</td><td class="num c-green">0.513</td><td>逼近随机水平（0.500）</td></tr>
+                  <tr><td>去背景全身跨段 AUC ↓</td><td class="num">0.616</td><td class="num c-green">0.534</td><td>较旧版降 0.083（p=0.0004）</td></tr>
+                  <tr><td>去背景同源 AUC ↓</td><td class="num">0.814</td><td class="num c-blue">0.797</td><td>优于旧版；残余来自背景与同步动作</td></tr>
+                  <tr><td>人体检测 det_AP ↑</td><td class="num">0.888</td><td class="num c-green">0.892</td><td>保持并略高于旧版</td></tr>
+                  <tr><td>人体姿态 pose_AP ↑</td><td class="num">0.632</td><td class="num">0.623</td><td>42/60 胜出或打平；差例主因双人片段*</td></tr>
+                  <tr><td>视觉分布距离 kd ↓</td><td class="num">0.265</td><td class="num">0.733</td><td>强换装与暗光光照差异，非画质模糊</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="footnote" style="margin:4px 0 0;">*加固版 <code>V2_14B_P0</code> 已完成 180 段与 HARPER 6/6 全量验证（<strong>0.00% 漏检原脸透传</strong>，步态 <code>DeepGaitV2_GREW</code> 降至 <code>0.577</code>），治愈原 5/5 空间分离重灾区，并确认紧密重叠多人须转 <code>P0-1b</code> 联合微调。</p>
+          </div>
+
+          <div class="box ok">
+            <h4>人脸验证、一致性与人群属性审计</h4>
+            <ul>
+              <li><strong>人脸 1:1 误认（ArcFace）</strong>：<strong>0.58%</strong>（较旧版 1.22% 减半）；同段前后一致性 <strong>97.8%</strong>。</li>
+              <li><strong>参考资产属性遵循率</strong>（Qwen3-VL 审计）：性别 <strong>84.4%</strong>、上衣颜色 <strong>80.0%</strong>；原片上衣残余一致 <strong>8.0%</strong>（随机 9.1%），原片肤色残余较旧版文本改色降 26.3 pt。</li>
+              <li><strong>子群差异</strong>：不同肤色子群间检测/姿态/隐私最大差 <strong>&lt; 0.015</strong>；按原片性别分群姿态差 0.075（男略低于女）。<span style="color:var(--text-light);">（注：颜色标注经人工核验，肤色与性别未经人工核验。）</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- P8: DOWNSTREAM TRAINING UTILITY -->
+    <section class="card slide-unit" id="p8" data-title="P8. 下游真实训练效用">
+      <div class="sec-head">
+        <h2><span class="sec-num">8</span> 下游任务真实训练效用：数据加工与实测解读</h2>
+        <span class="sec-tag">视频转标准训练集 · 两项代表任务均在未见真实数据上评测</span>
+      </div>
+
+      <div class="def-strip" style="justify-content:space-between;">
+        <span><strong>① 按人隔离</strong>：训练 34 人 / 1,145 窗 vs 测试 17 未见新人 + COCO 2,693 张人工标注</span>
+        <span><strong>② 标注与生成</strong>：原片提训练伪标签（YOLO11x + ViTPose-B）→ 14B 整批匿名（9.66 GPU-h，仅 4 窗崩坏）</span>
+        <span><strong>③ 划分与评测</strong>：动作探针用全量 1,145 窗；姿态模型按人留出 4 人验证、实训 1,043 窗，测试集家庭端由独立大模型 YOLO26x-Pose 标定、COCO 用人工真值</span>
+      </div>
+
+      <div class="grid-3">
+        <!-- Col 1: From-Scratch -->
+        <div class="chart-panel" style="display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <div class="chart-title">任务 1A · 检测与姿态（YOLO26n-Pose 从零训练）</div>
+            <div class="chart-sub" style="margin-bottom:6px;">不依赖外部预训练，直接检验匿名视频监督质量</div>
+            <div id="p8ScratchSvg"></div>
+          </div>
+          <div class="box ok" style="margin-top:8px; padding:9px 11px;">
+            <ul style="margin:0;">
+              <li>模糊与涂灰均为 <strong>0.000</strong>；14B（1,043 窗）达同量真实视频的 <strong>家庭检测 91.6% / 姿态 78.2%</strong>、<strong>COCO 检测 97.5% / 姿态 86.5%</strong>。</li>
+              <li>由 220 窗扩至 1,043 窗，家庭姿态由 <code>0.129</code> 增至 <code>0.370</code>（超过 220 窗真实视频 <code>0.201</code>），扩量收益显著。</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Col 2: Fine-Tune -->
+        <div class="chart-panel" style="display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <div class="chart-title">任务 1B · 检测与姿态（YOLO26n-Pose 预训练微调）</div>
+            <div class="chart-sub" style="margin-bottom:6px;">对比 COCO 预训练直接推理基线（虚线 0.750）</div>
+            <div id="p8FtSvg"></div>
+          </div>
+          <div class="box warn" style="margin-top:8px; padding:9px 11px;">
+            <ul style="margin:0;">
+              <li>显著优于模糊（<code>0.088</code>）和早期 1.3B（<code>0.555–0.573</code>），但 14B 微调（<code>0.608</code>）仍低于未微调零样本（<code>0.750</code>）且较同量真实视频（<code>0.766</code>）低约 20%。</li>
+              <li><strong>原因与解法</strong>：沿用原片标注与换体型后轮廓存在 5–20 px 偏移，破坏了预训练回归头的精细对齐；生成后自动重标 + 公开集回放可缓解。</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Col 3: Action Probe -->
+        <div class="chart-panel" style="display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <div class="chart-title">任务 2 · 室内动作识别（V-JEPA 2 冻结表征）</div>
+            <div class="chart-sub" style="margin-bottom:6px;">583 段未见真实视频 · 12 类人体动作 mAP（纵轴自 0.20 起）</div>
+            <div id="p8ActionSvg"></div>
+          </div>
+          <div class="box" style="margin-top:8px; padding:9px 11px;">
+            <ul style="margin:0;">
+              <li>14B 匿名视频达真实视频上界的 <strong>96.1%</strong>（<code>0.266 vs 0.276</code>），填回去掉人体后丢失的 <strong>78.7%</strong> 动作信息（显著高于纯背景）。</li>
+              <li>与重度模糊（<code>0.259</code>）差异不显著，因冻结视频表征侧重粗粒度运动轮廓；旧版 1.3B（<code>0.282</code>）系同域训练所致且慢 4.7×。端到端动作微调待验证。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- P9: DELIVERABLES & PRODUCTION PREREQUISITES -->
+    <section class="card slide-unit" id="p9" data-title="P9. 交付物与上线前整改">
+      <div class="sec-head">
+        <h2><span class="sec-num">9</span> 最终交付物清单与商业上线前整改项</h2>
+        <span class="sec-tag">预研成果可直接交接复用 · 明确生产化最后四步</span>
+      </div>
+
+      <h3>可立即交接的核心交付物</h3>
+      <div class="grid-4" style="margin-bottom:16px;">
+        <div class="box hl">
+          <h4>1. 双档商用向微调权重</h4>
+          <p>14B 主力版与 1.3B 轻量版两套自监督微调 LoRA 权重（共用 913 段 Pexels-45k 室内训练缓存）。</p>
+        </div>
+        <div class="box hl">
+          <h4>2. 150 人参考图库 v3</h4>
+          <p>经自动双脚踝质检与人工逐张复核的纯白底站立全身图库及元数据，支持按场景配置族裔权重与体型匹配。</p>
+        </div>
+        <div class="box hl">
+          <h4>3. 端到端命令行工具</h4>
+          <p>单命令完成多人分轨、自动无外貌描述、漏检与全画面人脸模糊兜底、黑白鱼眼适配、ArcFace 复核及 H.264 静音视频与质检报告导出。</p>
+        </div>
+        <div class="box hl">
+          <h4>4. 评测套件与运维手册</h4>
+          <p>60 段隐私门禁、9 个预训练重识别模型评测、人群属性审计脚本，以及完整决策记录与服务器交接指南（路径与命令见附录 A）。</p>
+        </div>
+      </div>
+
+      <h3>距离正式闭源商业上线还需补齐的四项整改</h3>
+      <div class="grid-2">
+        <div class="box bad">
+          <h4>1. 开源协议与素材许可整改 <span class="pill pill-red">上线前必做</span></h4>
+          <p>① 将前置 <code>YOLO11x</code>（AGPL-3.0 传染协议）替换为 Apache-2.0 检测器（如 <code>RT-DETR / D-FINE / YOLOX</code>）；② 核查并替换/授权 <code>SCRFD / ArcFace</code>（InsightFace 多数预训练权重限非商用）与 <code>Qwen3-VL</code>；③ 法务确认 <code>Pexels</code> 训练素材与 <code>SDXL</code> 资产条款。</p>
+        </div>
+        <div class="box bad">
+          <h4>2. 参考图库扩容与多人数据微调 <span class="pill pill-red">规模量产必做</span></h4>
+          <p>将 150 人图库扩充至千人级，避免大规模量产时下游模型过拟合有限虚拟人外观；补充 20–30% 双人/多人室内实拍视频微调，进一步提升重度重叠交互质量。</p>
+        </div>
+        <div class="box">
+          <h4>3. 下游标注对齐与暗光融合 <span class="pill pill-blue">效果优化</span></h4>
+          <p>在生成后的匿名视频上使用高精度姿态模型自动重新标注，并混入少量公开集回放，消除微调阶段 5–20 px 标注偏移；补充暗光/逆光训练数据改善前景亮度融合。</p>
+        </div>
+        <div class="box">
+          <h4>4. 语音脱敏与长视频续写 <span class="pill pill-blue">能力扩展</span></h4>
+          <p>当前视频默认剥离音轨静音输出，按业务需要接入变声或语音脱敏模块；探索基于末帧条件的自回归窗口续写，进一步提升长视频侧脸局部一致性。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TECHNICAL & HANDOFF APPENDIX (Reading Mode Only, Excluded from Slides) -->
+    <section class="appendix-zone" id="appendix">
+      <div class="sec-head" style="border-bottom-style:dashed;">
+        <h2 style="font-size:17px;">技术与交接附录（仅阅读模式显示，不计入投屏页）</h2>
+        <span class="sec-tag">供会后复核完整指标、服务器接手运行与复现</span>
+      </div>
+
+      <details class="acc">
+        <summary>附录 A · 代码分支、资产挂载路径与一键运行命令</summary>
+        <div class="acc-body">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>交付项</th><th>推荐挂载路径（环境变量约定）</th><th>说明</th></tr></thead>
+              <tbody>
+                <tr><td><strong>核心源码（方案 A）</strong></td><td>本仓库 <code>src/</code>（待从 <code>release/v2-14b-p0</code> 合入）</td><td>含统一 14B 引擎、多人分轨与兜底、CLI v2、Qwen3-VL 与 9 模型 W5 审计脚本</td></tr>
+                <tr><td><strong>Python 环境</strong></td><td><code>$PIPELINE_SHARED/envs/proto_v2</code>（或按 <code>requirements</code> 复建）</td><td>PyTorch 2.7.1+cu126 + SageAttention 2.2 + bitsandbytes + onnxruntime-gpu</td></tr>
+                <tr><td><strong>14B / 1.3B LoRA</strong></td><td><code>$PIPELINE_SHARED/weights/lora/{v2_14b_step_01000.pt, v2_13b_step_03000.pt}</code></td><td>基于 913 段 Pexels-45k 共享缓存跨帧自监督训练</td></tr>
+                <tr><td><strong>底座与评测权重</strong></td><td><code>$PIPELINE_SHARED/weights/{wan2.1-vace-14b-lightx2v-gguf, wan2.1-vace-1.3b, dwpose/, qwen3-vl-8b-instruct, w5_attackers/}</code></td><td><code>14b-lightx2v-gguf</code> 目录内含 Diffusers FP8 推理权重</td></tr>
+                <tr><td><strong>参考图库 v3</strong></td><td><code>$PIPELINE_SHARED/asset_bank_v3/</code></td><td>150 张纯白底站立全身图 + <code>manifest.json</code> + <code>anatomy_denylist.json</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="code-block" id="cliCodeBlock">
+            <button class="copy-btn" onclick="copyCli()">复制命令</button>
+# 将缓存环境变量导出至大容量数据盘（避免写满系统根分区 /），并前置环境 PATH 以确保 ffmpeg 可用
+export PIPELINE_SHARED=${PIPELINE_SHARED:-/path/to/shared/privacy_pipeline_v2}
+export CACHE_DIR=${CACHE_DIR:-/path/to/data_disk/$USER/.cache}
+export PATH="$PIPELINE_SHARED/envs/proto_v2/bin:$PATH"
+export HF_HOME="$CACHE_DIR/hf" PIP_CACHE_DIR="$CACHE_DIR/pip" \
+       TORCHINDUCTOR_CACHE_DIR="$CACHE_DIR/inductor" \
+       TRITON_CACHE_DIR="$CACHE_DIR/triton" TMPDIR="$CACHE_DIR/tmp"
+mkdir -p "$HF_HOME" "$PIP_CACHE_DIR" "$TORCHINDUCTOR_CACHE_DIR" "$TRITON_CACHE_DIR" "$TMPDIR"
+
+# 首次运行建议先执行 --help 核对当前分支参数名（完整部署步骤见服务器部署与产线交接手册）
+CUDA_VISIBLE_DEVICES=0 python src/cli_anonymize_v2.py \
+  --video /path/to/input.mp4 \
+  --out-dir /path/to/output_dir \
+  --ethnicity-preset chinese \
+  --match-mode body_build \
+  --auto-caption --prompt-cache "$CACHE_DIR/prompt_cache.json"
+          </div>
+        </div>
+      </details>
+
+      <details class="acc">
+        <summary>附录 B · 训练超参、FP8 旁路挂载与工程阈值明细</summary>
+        <div class="acc-body">
+          <ul>
+            <li><strong>14B 混合精度训练</strong>：2×RTX 4090 DDP，40 层冻结主干转 NF4 4-bit double-quant，8 层 VACE 条件块保留原生 FP8 + LoRA（rank=32，3,067 万参数），配合 <code>save_on_cpu</code> 与 token 上限 88,000，25→49 帧课程学习 1,000 步（600+400），仅需 <code>24.8 s/步</code>（共 6.9 小时，峰值 <code>21.05 GiB</code>，Loss <code>0.2621 → 0.0560</code>）。</li>
+            <li><strong>1.3B 轻量训练</strong>：单卡 RTX 4090 bf16，15 层 VACE 条件块挂 LoRA（rank=32，2,187 万参数），25→49 帧课程学习 3,000 步，<code>11.0 s/步</code>（共 9.2 小时，峰值 <code>9.69 GiB</code>，Loss <code>0.0798 → 0.0571</code>）；3 段验证（v2 库 3,000 步 18 步推理）Pose <code>0.699</code>、ArcFace <code>0.042</code>。</li>
+            <li><strong>严禁合并转 FP8</strong>：14B 单元素 LoRA 增量（<code>~7e-5</code>）远小于 FP8 量化步长（<code>~2.5e-3</code>），合并后重转 FP8 会导致 100% 增量舍入抹零（余弦 <code>0.0029</code>）；必须先对冻结基座启 FP8 再旁路挂载 <code>bf16 LoRA</code>（+30 MB 显存，100% 无损）。</li>
+            <li><strong>工程阈值</strong>：480p 总像素面积封顶（<code>≤ 480×832</code>）+ VAE <code>tiling/slicing</code>（稳态 <code>21.16–21.24 GiB</code>）；ByteTrack <code>conf=0.10</code> 分离主轨迹（<code>≥0.35</code>）与疑似框；未覆盖疑似人形外扩 15%、SCRFD 原片人脸外扩 35% 施以 8× 像素化 + 高斯模糊（<code>ksize≥31</code>）；ArcFace 1:1 阈值 <code>0.278</code>（原片 1% 误通标定）；背景饱和度 <code>bg_sat &lt; 10</code> 触发黑白鱼眼灰度匹配；导出 <code>H.264 (yuv420p)</code> 静音视频（<code>audio_policy=stripped_silent</code>）。</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="acc">
+        <summary>附录 C · 9 个预训练重识别模型完整数据与人群分布明细（60 段 × 3 种子）</summary>
+        <div class="acc-body">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>模型类别</th>
+                  <th>预训练模型（说明）</th>
+                  <th class="num">原片跨段 AUC</th>
+                  <th class="num">旧版 1.3B (生成库)</th>
+                  <th class="num">14B 主力 (生成库 AUC / 95% CI)</th>
+                  <th class="num">14B Top-1 / Rank-5</th>
+                  <th class="num">14B 对原片 AUC</th>
+                </tr>
+              </thead>
+              <tbody id="w5FullBody"></tbody>
+            </table>
+          </div>
+          <p class="footnote">60 段随机基线：AUC = 0.500，跨段 Top-1 = 3.39%（2/59）。人群分布去偏（Qwen3-VL-8B，720 张裁剪）：原片性别（男 50.0% / 女 28.3% / 模糊或未检出 21.7%）去偏为（43.3% / 43.3% / 13.3%）；原片肤色（浅 71.7% / 中 8.3% / 深 13.3%）均衡化为（51.1% / 23.9% / 22.2%）；原片肤色残余一致率 41.6%（旧版文本改色 67.9%）。</p>
+        </div>
+      </details>
+
+      <details class="acc" id="appendix-bank">
+        <summary>附录 D · 参考图库 v3 全部 150 张纯白底站立全身图总览</summary>
+        <div class="acc-body">
+          <figure style="margin-top:6px;">
+            <img src="../figures/proto_v2_step22_bank_v3_overview.jpg" alt="150 张虚拟人参考图库总览" onclick="openLightbox(this)">
+            <figcaption>点击全屏放大查看全部 150 张站立全身参考图（东亚/中国 60 人、欧美 40 人、非裔 28 人、南亚/拉丁 22 人；broad / medium / slim 各 50 人）。</figcaption>
+          </figure>
+        </div>
+      </details>
+    </section>
+
+  </main>
+</div>
+
+<div class="present-dock" id="presentDock">
+  <button class="dock-btn" id="btnPrevSlide" onclick="stepSlide(-1)">← 上一页</button>
+  <div class="dock-dots" id="dockDots"></div>
+  <span class="dock-label" id="dockLabel">1 / 9</span>
+  <button class="dock-btn" id="btnNextSlide" onclick="stepSlide(1)">下一页 →</button>
+  <button class="dock-btn" onclick="setMode(false)">退出投屏</button>
+</div>
+
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <img id="lbImg" src="" alt="">
+  <div class="lightbox-cap" id="lbCap"></div>
+</div>
+
+<div class="svg-tooltip" id="svgTip"></div>
+
+<script>
+const tipEl = document.getElementById("svgTip");
+function showTip(evt, html) {
+  tipEl.innerHTML = html;
+  tipEl.style.display = "block";
+  tipEl.style.left = Math.min(window.innerWidth - 300, evt.clientX + 12) + "px";
+  tipEl.style.top = Math.min(window.innerHeight - 96, evt.clientY + 12) + "px";
+}
+function hideTip() { tipEl.style.display = "none"; }
+
+// P7: Unified-Scale Privacy Chart (AUC 0.45..0.86)
+const P7_DATA = {
+  cross_gen: [
+    { name: "纯人体内部 ReID（OSNet）", sub: "仅人物内部像素", orig: null, r0: 0.597, v14b: 0.513, tip: "纯人体内部跨段生成库 AUC" },
+    { name: "去背景全身 ReID（OSNet）", sub: "常规全身特征（p=0.0004）", orig: null, r0: 0.616, v14b: 0.534, tip: "去背景全身跨段生成库 AUC" },
+    { name: "通用外貌强模型（PersonViT）", sub: "原片最强的预训练外观模型", orig: 0.817, r0: 0.561, v14b: 0.519, tip: "95% CI [0.491, 0.546] · Top-1 5.0%" },
+    { name: "结构与姿态外貌（SOLIDER / HAP）", sub: "3 个百万行人预训练模型均值", orig: 0.625, r0: 0.556, v14b: 0.552, tip: "范围 0.527–0.566" },
+    { name: "换衣抗干扰识别（BigGait）", sub: "CVPR'24 换衣视觉+时空模型", orig: 0.644, r0: 0.596, v14b: 0.561, tip: "95% CI [0.509, 0.611] · Top-1 8.9%" },
+    { name: "时空轮廓步态（DeepGaitV2 双库）", sub: "基于生成帧自身轮廓提取走姿", orig: 0.668, r0: 0.635, v14b: 0.597, tip: "GREW 0.598 / CCPG 0.595" },
+    { name: "零像素纯骨架步态（物理下界）", sub: "GaitGraph2 / SkeletonGait 均值", orig: 0.624, r0: 0.617, v14b: 0.609, tip: "GaitGraph2 0.607 / SkeletonGait 0.612", floor: true }
+  ],
+  cross_raw: [
+    { name: "去背景全身 ReID（OSNet）", sub: "匿名段反查真实原视频库", orig: null, r0: 0.610, v14b: 0.571, tip: "去背景全身对原片检索 AUC" },
+    { name: "语义特征检索（DINOv2）", sub: "不看衣服的语义/体型特征", orig: null, r0: 0.677, v14b: 0.644, tip: "95% CI 显著低于旧版 1.3B" },
+    { name: "通用外貌强模型（PersonViT）", sub: "匿名段反查真实原片库", orig: 0.817, r0: 0.604, v14b: 0.545, tip: "95% CI [0.501, 0.594] · Top-1 5.0%" },
+    { name: "结构与姿态外貌（SOLIDER / HAP）", sub: "3 个预训练外貌模型均值", orig: 0.625, r0: 0.563, v14b: 0.541, tip: "范围 0.530–0.547" },
+    { name: "换衣抗干扰识别（BigGait）", sub: "CVPR'24 换衣识别对原片检索", orig: 0.644, r0: 0.605, v14b: 0.576, tip: "95% CI [0.530, 0.621] · Top-1 4.4%" },
+    { name: "时空轮廓步态（DeepGaitV2 双库）", sub: "生成轮廓反查原片轮廓", orig: 0.668, r0: 0.648, v14b: 0.619, tip: "GREW 0.619 / CCPG 0.620" },
+    { name: "零像素纯骨架步态（物理下界）", sub: "GaitGraph2 / SkeletonGait 均值", orig: 0.624, r0: 0.619, v14b: 0.603, tip: "GaitGraph2 0.604 / SkeletonGait 0.602", floor: true }
+  ]
+};
+
+function renderPrivacyUnified(mode) {
+  document.getElementById("btnP7Gen").classList.toggle("active", mode === "cross_gen");
+  document.getElementById("btnP7Raw").classList.toggle("active", mode === "cross_raw");
+  const rows = P7_DATA[mode];
+  const floorVal = mode === "cross_gen" ? 0.609 : 0.603;
+
+  const W = 620, left = 225, barW = 335, rowH = 44, minX = 0.45, maxX = 0.86;
+  const scale = v => left + ((v - minX) / (maxX - minX)) * barW;
+  const H = rows.length * rowH + 34;
+
+  let html = `<div class="legend">
+    <span><i style="background:#cbd5e1;"></i>原始视频</span>
+    <span><i style="background:#f59e0b;"></i>早期旧版 1.3B</span>
+    <span><i style="background:#1d4ed8;"></i><strong>14B 主力版</strong></span>
+    <span><i style="background:#dc2626;"></i>零像素纯骨架步态下界 (${floorVal.toFixed(3)})</span>
+  </div>`;
+  html += `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;">`;
+
+  [0.50, 0.60, 0.70, 0.80].forEach(t => {
+    const x = scale(t);
+    html += `<line x1="${x}" y1="14" x2="${x}" y2="${H-16}" stroke="#e2e8f0"/>`;
+    html += `<text x="${x}" y="${H-3}" text-anchor="middle" font-size="10.5" fill="#64748b">${t.toFixed(2)}</text>`;
+  });
+
+  const rx = scale(0.50);
+  html += `<line x1="${rx}" y1="14" x2="${rx}" y2="${H-16}" stroke="#64748b" stroke-dasharray="4 3" stroke-width="1.3"/>`;
+  html += `<text x="${rx}" y="10" text-anchor="middle" font-size="10" fill="#475569">随机 0.50</text>`;
+
+  const fx = scale(floorVal);
+  html += `<rect x="${fx-3}" y="14" width="6" height="${H-30}" fill="#ef4444" opacity="0.14"/>`;
+  html += `<line x1="${fx}" y1="14" x2="${fx}" y2="${H-16}" stroke="#dc2626" stroke-width="1.5"/>`;
+  html += `<text x="${fx+5}" y="10" font-size="10" font-weight="700" fill="#dc2626">骨架步态下界 ${floorVal.toFixed(3)}</text>`;
+
+  rows.forEach((r, i) => {
+    const y0 = 18 + i * rowH;
+    html += `<text x="${left-10}" y="${y0+15}" text-anchor="end" font-size="11.5" font-weight="700" fill="${r.floor?'#b91c1c':'#0f172a'}">${r.name}</text>`;
+    html += `<text x="${left-10}" y="${y0+28}" text-anchor="end" font-size="9.8" fill="#64748b">${r.sub}</text>`;
+
+    const series = [];
+    if (r.orig !== null) series.push({ v: r.orig, dy: 2, h: 7, col: "#cbd5e1", lbl: "原片" });
+    series.push({ v: r.r0, dy: r.orig !== null ? 11 : 7, h: 8, col: "#f59e0b", lbl: "旧版 1.3B" });
+    series.push({ v: r.v14b, dy: r.orig !== null ? 21 : 18, h: 11, col: r.floor ? "#dc2626" : "#1d4ed8", lbl: "14B 主力版" });
+
+    series.forEach(s => {
+      const xEnd = scale(s.v);
+      const w = Math.max(4, xEnd - left);
+      html += `<rect x="${left}" y="${y0+s.dy}" width="${w}" height="${s.h}" rx="2.5" fill="${s.col}" style="cursor:pointer"
+        onmousemove="showTip(event, '<strong>${r.name}</strong><br>${s.lbl} AUC：<b>${s.v.toFixed(3)}</b><br>${r.tip}')" onmouseleave="hideTip()"/>`;
+      if (s.lbl === "14B 主力版" || s.lbl === "原片") {
+        const isMain = s.lbl === "14B 主力版";
+        html += `<text x="${xEnd+4}" y="${y0+s.dy+s.h-1}" font-size="${isMain?11:9.5}" font-weight="${isMain?800:500}" fill="${isMain?(r.floor?'#dc2626':'#1d4ed8'):'#64748b'}">${s.v.toFixed(3)}</text>`;
+      }
+    });
+  });
+  html += `</svg>`;
+  document.getElementById("privacyUnifiedSvg").innerHTML = html;
+  document.getElementById("p7ChartNote").textContent = mode === "cross_gen"
+    ? "关键结论（生成库互查）：全部 5 个依赖像素外观与换衣线索的预训练模型（PersonViT 0.519、SOLIDER/HAP 0.527–0.566、BigGait 0.561）均低于零像素纯骨架步态下界（0.607–0.612），表明像素级外观泄露已接近随机水平，残余跨段关联来自保动作必需的步态运动学。完整 9 模型数据见附录 C。"
+    : "关键结论（对原片检索）：全部 5 个依赖像素外观与换衣线索的预训练模型（PersonViT 0.545、SOLIDER/HAP 0.530–0.547、BigGait 0.576）同样全部低于零像素纯骨架步态下界（0.602–0.604），说明即使持有原视频库，也难以通过外观反查到同一人。完整 9 模型数据见附录 C。";
+}
+
+// P8: 3 Compact Downstream Charts
+function buildCompactBars(groups, series, maxVal, refLine) {
+  const W = 380, H = 200, padL = 34, padB = 34, padT = 18, padR = 8;
+  const chartW = W - padL - padR, chartH = H - padT - padB;
+  const gW = chartW / groups.length;
+  const bW = Math.min(15, (gW - 10) / series.length);
+
+  let html = `<div class="legend" style="gap:7px;">${series.map(s => `<span><i style="background:${s.col};"></i>${s.label}</span>`).join("")}</div>`;
+  html += `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;">`;
+  for (let i = 0; i <= 4; i++) {
+    const v = (maxVal / 4) * i;
+    const y = padT + chartH - (v / maxVal) * chartH;
+    html += `<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#e2e8f0"/>`;
+    html += `<text x="${padL-4}" y="${y+3}" text-anchor="end" font-size="9.2" fill="#64748b">${v.toFixed(2)}</text>`;
+  }
+  groups.forEach((g, gi) => {
+    const gx = padL + gi * gW;
+    if (g.hl) html += `<rect x="${gx+2}" y="${padT}" width="${gW-4}" height="${chartH}" rx="4" fill="#eff6ff"/>`;
+    const startX = gx + (gW - series.length * (bW + 2)) / 2;
+    series.forEach((s, si) => {
+      const val = g[s.k];
+      const h = Math.max(2, (val / maxVal) * chartH);
+      const x = startX + si * (bW + 2);
+      const y = padT + chartH - h;
+      html += `<rect x="${x}" y="${y}" width="${bW}" height="${h}" rx="2" fill="${s.col}" style="cursor:pointer"
+        onmousemove="showTip(event, '<strong>${g.name.replace('\\n',' ')}</strong><br>${s.label}：<b>${val.toFixed(3)}</b>')" onmouseleave="hideTip()"/>`;
+      if (g.hl || val >= 0.35 || val === 0) {
+        html += `<text x="${x+bW/2}" y="${y-3}" text-anchor="middle" font-size="8.2" font-weight="${g.hl?800:600}" fill="${g.hl?'#1d4ed8':'#475569'}">${val===0?'0':val.toFixed(2)}</text>`;
+      }
+    });
+    const ls = g.name.split("\n");
+    html += `<text x="${gx+gW/2}" y="${H-18}" text-anchor="middle" font-size="9.5" font-weight="${g.hl?800:600}" fill="${g.hl?'#1d4ed8':'#1e293b'}">${ls[0]}</text>`;
+    if (ls[1]) html += `<text x="${gx+gW/2}" y="${H-6}" text-anchor="middle" font-size="8.6" fill="#64748b">${ls[1]}</text>`;
+  });
+  if (refLine) {
+    const ry = padT + chartH - (refLine.val / maxVal) * chartH;
+    html += `<line x1="${padL}" y1="${ry}" x2="${W-padR}" y2="${ry}" stroke="#0f172a" stroke-dasharray="4 3" stroke-width="1.3"/>`;
+    html += `<text x="${padL+4}" y="${ry-4}" font-size="9.5" font-weight="700" fill="#0f172a">${refLine.text}</text>`;
+  }
+  html += `</svg>`;
+  return html;
+}
+
+function renderP8Charts() {
+  document.getElementById("p8ScratchSvg").innerHTML = buildCompactBars([
+    { name: "模糊/涂灰\n(220窗)", hb: 0.006, hp: 0.000, cb: 0.002, cp: 0.000 },
+    { name: "14B 匿名\n(220窗)", hb: 0.462, hp: 0.129, cb: 0.070, cp: 0.017 },
+    { name: "真实视频\n(220窗)", hb: 0.481, hp: 0.201, cb: 0.066, cp: 0.017 },
+    { name: "14B 匿名\n(1043窗)", hb: 0.634, hp: 0.370, cb: 0.133, cp: 0.063, hl: true },
+    { name: "真实视频\n(1043窗)", hb: 0.692, hp: 0.473, cb: 0.137, cp: 0.073 }
+  ], [
+    { k: "hb", label: "家庭 Box", col: "#60a5fa" },
+    { k: "hp", label: "家庭 Pose", col: "#1d4ed8" },
+    { k: "cb", label: "COCO Box", col: "#34d399" },
+    { k: "cp", label: "COCO Pose", col: "#059669" }
+  ], 0.78, null);
+
+  document.getElementById("p8FtSvg").innerHTML = buildCompactBars([
+    { name: "重度模糊\n(220窗)", hb: 0.134, hp: 0.088, cp: 0.008 },
+    { name: "旧版 1.3B\n(220窗)", hb: 0.691, hp: 0.555, cp: 0.151 },
+    { name: "14B 匿名\n(220窗)", hb: 0.754, hp: 0.572, cp: 0.186 },
+    { name: "14B 匿名\n(1043窗)", hb: 0.770, hp: 0.608, cp: 0.175, hl: true },
+    { name: "真实视频\n(1043窗)", hb: 0.844, hp: 0.766, cp: 0.225 }
+  ], [
+    { k: "hb", label: "家庭 Box", col: "#60a5fa" },
+    { k: "hp", label: "家庭 Pose", col: "#1d4ed8" },
+    { k: "cp", label: "COCO Pose", col: "#f59e0b" }
+  ], 0.92, { val: 0.750, text: "未微调零样本 Pose = 0.750" });
+
+  // Action probe (Y-axis truncated from 0.20, clearly labeled)
+  const act = [
+    { name: "仅背景\n(去人)", val: 0.2261, col: "#94a3b8" },
+    { name: "重度模糊", val: 0.2585, col: "#f59e0b" },
+    { name: "14B 匿名\n(9.7 GPU-h)", val: 0.2657, col: "#1d4ed8", hl: true },
+    { name: "旧版 1.3B\n(45.6 GPU-h)", val: 0.2822, col: "#64748b" },
+    { name: "真实视频\n(上界)", val: 0.2764, col: "#059669" }
+  ];
+  const W = 380, H = 200, padL = 38, padB = 36, padT = 18, minV = 0.20, maxV = 0.30;
+  const chartH = H - padT - padB, bw = 42, gap = 22;
+  let svg = `<div class="legend"><span><i style="background:#1d4ed8;"></i>14B 主力（主检验显著高于仅背景）</span></div>`;
+  svg += `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;">`;
+  [0.20, 0.22, 0.24, 0.26, 0.28, 0.30].forEach(t => {
+    const y = padT + chartH - ((t - minV) / (maxV - minV)) * chartH;
+    svg += `<line x1="${padL}" y1="${y}" x2="${W-8}" y2="${y}" stroke="#e2e8f0"/>`;
+    svg += `<text x="${padL-4}" y="${y+3}" text-anchor="end" font-size="9.2" fill="#64748b">${t.toFixed(2)}</text>`;
+  });
+  act.forEach((a, i) => {
+    const x = padL + 12 + i * (bw + gap);
+    const h = ((a.val - minV) / (maxV - minV)) * chartH;
+    const y = padT + chartH - h;
+    svg += `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="4" fill="${a.col}" style="cursor:pointer"
+      onmousemove="showTip(event, '<strong>${a.name.replace('\\n',' ')}</strong><br>12 类人体动作 mAP：<b>${a.val.toFixed(4)}</b>')" onmouseleave="hideTip()"/>`;
+    svg += `<text x="${x+bw/2}" y="${y-4}" text-anchor="middle" font-size="10" font-weight="${a.hl?800:600}" fill="${a.col}">${a.val.toFixed(3)}</text>`;
+    const ls = a.name.split("\n");
+    svg += `<text x="${x+bw/2}" y="${H-20}" text-anchor="middle" font-size="9.2" font-weight="${a.hl?800:500}" fill="#1e293b">${ls[0]}</text>`;
+    if (ls[1]) svg += `<text x="${x+bw/2}" y="${H-8}" text-anchor="middle" font-size="8.4" fill="#64748b">${ls[1]}</text>`;
+  });
+  svg += `</svg>`;
+  document.getElementById("p8ActionSvg").innerHTML = svg;
+}
+
+// Appendix C: Full 9-model table
+const W5_ROWS = [
+  ["通用外貌 RGB", "PersonViT（MSMT17 预训练）", "0.8170", "0.5614", "0.5193 [0.491, 0.546]", "5.0% / 17.2%", "0.5451"],
+  ["结构外貌 RGB", "SOLIDER（语义权重 0.8）", "0.6372", "0.5526", "0.5634 [0.522, 0.609]", "11.1% / 31.1%", "0.5302"],
+  ["标准外貌 RGB", "SOLIDER（语义权重 0.2）", "0.6363", "0.5741", "0.5660 [0.527, 0.603]", "11.7% / 30.0%", "0.5449"],
+  ["姿态对齐 RGB", "HAP-ViT-B（LUPerson 4M）", "0.6018", "0.5406", "0.5271 [0.489, 0.571]", "7.8% / 22.2%", "0.5469"],
+  ["换衣 RGB+时空", "BigGait（CVPR'24 CCPG）", "0.6436", "0.5955", "0.5610 [0.509, 0.611]", "8.9% / 25.0%", "0.5759"],
+  ["时空轮廓步态", "DeepGaitV2（GREW 野外集）", "0.6718", "0.6302", "0.5979 [0.538, 0.665]", "11.7% / 32.8%", "0.6189"],
+  ["时空轮廓步态", "DeepGaitV2（CCPG 换衣集）", "0.6632", "0.6400", "0.5951 [0.528, 0.666]", "7.2% / 28.9%", "0.6195"],
+  ["零像素纯骨架步态", "GaitGraph2（图卷积）", "0.6359", "0.6307", "0.6065 [0.551, 0.661]", "10.0% / 35.0%", "0.6039"],
+  ["零像素纯骨架步态", "SkeletonGait（骨架热力图）", "0.6129", "0.6034", "0.6117 [0.542, 0.681]", "14.4% / 36.7%", "0.6015"]
+];
+document.getElementById("w5FullBody").innerHTML = W5_ROWS.map((r, i) => `
+  <tr class="${i >= 7 ? 'row-hl' : ''}">
+    <td><strong>${r[0]}</strong></td><td>${r[1]}</td>
+    <td class="num">${r[2]}</td><td class="num">${r[3]}</td>
+    <td class="num ${i < 5 ? 'c-green' : 'c-amber'}">${r[4]}</td>
+    <td class="num">${r[5]}</td><td class="num">${r[6]}</td>
+  </tr>
+`).join("");
+
+// Lightbox & Copy
+function openLightbox(img) {
+  document.getElementById("lbImg").src = img.src;
+  const fig = img.closest("figure");
+  const cap = fig ? fig.querySelector("figcaption") : null;
+  document.getElementById("lbCap").textContent = cap ? cap.textContent : img.alt;
+  document.getElementById("lightbox").classList.add("open");
+}
+function closeLightbox() { document.getElementById("lightbox").classList.remove("open"); }
+
+function copyCli() {
+  const txt = `export PIPELINE_SHARED=\${PIPELINE_SHARED:-/path/to/shared/privacy_pipeline_v2}\nexport CACHE_DIR=\${CACHE_DIR:-/path/to/data_disk/$USER/.cache}\nexport PATH="$PIPELINE_SHARED/envs/proto_v2/bin:$PATH"\nexport HF_HOME="$CACHE_DIR/hf" PIP_CACHE_DIR="$CACHE_DIR/pip" TORCHINDUCTOR_CACHE_DIR="$CACHE_DIR/inductor" TRITON_CACHE_DIR="$CACHE_DIR/triton" TMPDIR="$CACHE_DIR/tmp"\nmkdir -p "$HF_HOME" "$PIP_CACHE_DIR" "$TORCHINDUCTOR_CACHE_DIR" "$TRITON_CACHE_DIR" "$TMPDIR"\nCUDA_VISIBLE_DEVICES=0 python src/cli_anonymize_v2.py --video /path/to/input.mp4 --out-dir /path/to/output_dir --ethnicity-preset chinese --match-mode body_build --auto-caption --prompt-cache "$CACHE_DIR/prompt_cache.json"`;
+  navigator.clipboard.writeText(txt).then(() => {
+    const b = document.querySelector("#cliCodeBlock .copy-btn");
+    b.textContent = "已复制";
+    setTimeout(() => b.textContent = "复制命令", 1600);
+  });
+}
+
+// Presentation Mode (9 slides only)
+const slides = Array.from(document.querySelectorAll(".slide-unit"));
+let currentSlide = 0, isPresent = false;
+document.getElementById("dockDots").innerHTML = slides.map((s, i) =>
+  `<button class="dock-dot ${i===0?'active':''}" title="${s.dataset.title}" onclick="goSlide(${i})"></button>`
+).join("");
+
+function goSlide(idx) {
+  currentSlide = Math.max(0, Math.min(slides.length - 1, idx));
+  slides.forEach((s, i) => s.classList.toggle("slide-active", i === currentSlide));
+  document.querySelectorAll(".dock-dot").forEach((d, i) => d.classList.toggle("active", i === currentSlide));
+  document.getElementById("dockLabel").textContent = `${currentSlide + 1} / ${slides.length} · ${slides[currentSlide].dataset.title}`;
+  document.getElementById("btnPrevSlide").disabled = currentSlide === 0;
+  document.getElementById("btnNextSlide").disabled = currentSlide === slides.length - 1;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+function stepSlide(delta) { goSlide(currentSlide + delta); }
+
+function setMode(present) {
+  isPresent = present;
+  document.body.classList.toggle("present-mode", present);
+  document.getElementById("btnReadMode").classList.toggle("active", !present);
+  document.getElementById("btnPresentMode").classList.toggle("btn-primary", !present);
+  document.getElementById("btnPresentMode").classList.toggle("active", present);
+  document.getElementById("btnPresentMode").textContent = present ? "投屏中（Esc 退出）" : "投屏模式 (P)";
+  if (present) goSlide(currentSlide);
+}
+
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+  const lb = document.getElementById("lightbox").classList.contains("open");
+  if (e.key === "Escape") { if (lb) { closeLightbox(); return; } if (isPresent) { setMode(false); return; } }
+  if (lb) return;
+  if (e.key === "p" || e.key === "P") setMode(!isPresent);
+  if (isPresent) {
+    if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); stepSlide(1); }
+    if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); stepSlide(-1); }
+  }
+});
+
+// Scrollspy
+const tocLinks = Array.from(document.querySelectorAll("#tocList a"));
+const obs = new IntersectionObserver(entries => {
+  if (isPresent) return;
+  entries.forEach(en => {
+    if (en.isIntersecting) {
+      tocLinks.forEach(a => a.classList.toggle("active", a.getAttribute("href") === "#" + en.target.id));
+    }
+  });
+}, { rootMargin: "-18% 0px -65% 0px" });
+slides.forEach(s => obs.observe(s));
+obs.observe(document.getElementById("appendix"));
+
+renderPrivacyUnified("cross_gen");
+renderP8Charts();
+</script>
+</body>
+</html>

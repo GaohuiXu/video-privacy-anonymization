@@ -1,0 +1,23 @@
+.scratch/
+.*tmp*/
+
+# Python & IDE
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.DS_Store
+
+# Never commit model weights, videos, caches, or run logs (Plan A guardrail)
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.gguf
+*.bin
+*.mp4
+*.avi
+*.mov
+*.npz
+*.log

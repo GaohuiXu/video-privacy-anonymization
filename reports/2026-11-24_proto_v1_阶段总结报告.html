@@ -1,0 +1,1478 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>隐私数据管线 proto_v1 阶段性总结报告（内部记录 · 2026-11-24）</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --surface-soft: #f9fafb;
+    --border: #e5e7eb;
+    --border-strong: #d1d5db;
+    --text: #111827;
+    --text-muted: #4b5563;
+    --text-light: #6b7280;
+    --accent: #1d4ed8;
+    --accent-soft: #eff6ff;
+    --accent-border: #bfdbfe;
+    --green: #15803d;
+    --green-bg: #f0fdf4;
+    --green-border: #bbf7d0;
+    --amber: #b45309;
+    --amber-bg: #fffbeb;
+    --amber-border: #fde68a;
+    --red: #b91c1c;
+    --red-bg: #fef2f2;
+    --red-border: #fecaca;
+    --purple: #6d28d9;
+    --purple-bg: #f5f3ff;
+    --purple-border: #ddd6fe;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+    --shadow: 0 4px 14px rgba(17, 24, 39, 0.06);
+    --radius: 12px;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.7;
+    font-size: 15px;
+  }
+
+  /* Layout */
+  .layout {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    max-width: 1400px;
+    margin: 0 auto;
+    gap: 28px;
+    padding: 24px 28px 80px;
+  }
+
+  /* Sidebar TOC */
+  .sidebar {
+    position: sticky;
+    top: 24px;
+    align-self: start;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 16px;
+    box-shadow: var(--shadow-sm);
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+  }
+  .sidebar-title {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-light);
+    margin: 0 0 12px 6px;
+  }
+  .toc {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .toc li { margin: 2px 0; }
+  .toc a {
+    display: block;
+    padding: 6px 10px;
+    border-radius: 7px;
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 13.5px;
+    transition: all 0.15s ease;
+    border-left: 3px solid transparent;
+  }
+  .toc a:hover {
+    background: var(--surface-soft);
+    color: var(--accent);
+  }
+  .toc a.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+    border-left-color: var(--accent);
+  }
+  .toc a.discuss-link {
+    color: var(--purple);
+  }
+  .toc a.discuss-link.active {
+    background: var(--purple-bg);
+    border-left-color: var(--purple);
+  }
+  .sidebar-meta {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--text-light);
+    line-height: 1.6;
+  }
+  .sidebar-meta code {
+    font-size: 11.5px;
+    background: var(--surface-soft);
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: var(--text-muted);
+  }
+
+  /* Main content */
+  main { min-width: 0; }
+
+  /* Hero Header */
+  .hero {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #1e3a8a 100%);
+    color: #f8fafc;
+    border-radius: 16px;
+    padding: 34px 38px 30px;
+    margin-bottom: 24px;
+    box-shadow: var(--shadow);
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::after {
+    content: "";
+    position: absolute;
+    right: -60px;
+    top: -60px;
+    width: 260px;
+    height: 260px;
+    background: radial-gradient(circle, rgba(96, 165, 250, 0.22) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .badge-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 999px;
+    letter-spacing: 0.02em;
+  }
+  .badge-internal {
+    background: rgba(251, 191, 36, 0.2);
+    color: #fde68a;
+    border: 1px solid rgba(251, 191, 36, 0.4);
+  }
+  .badge-branch {
+    background: rgba(96, 165, 250, 0.2);
+    color: #bfdbfe;
+    border: 1px solid rgba(96, 165, 250, 0.35);
+  }
+  .badge-date {
+    background: rgba(255, 255, 255, 0.12);
+    color: #e2e8f0;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+  }
+  .hero h1 {
+    margin: 0 0 10px;
+    font-size: 27px;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+  }
+  .hero p {
+    margin: 0;
+    color: #cbd5e1;
+    font-size: 14.5px;
+    max-width: 880px;
+  }
+
+  /* KPI Grid */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    box-shadow: var(--shadow-sm);
+  }
+  .kpi-label {
+    font-size: 12.5px;
+    color: var(--text-light);
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .kpi-val {
+    font-size: 23px;
+    font-weight: 800;
+    color: var(--text);
+    line-height: 1.2;
+    margin-bottom: 5px;
+  }
+  .kpi-val.accent { color: var(--accent); }
+  .kpi-val.green { color: var(--green); }
+  .kpi-val.purple { color: var(--purple); }
+  .kpi-sub {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    line-height: 1.45;
+  }
+
+  /* Section Card */
+  section.card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    margin-bottom: 22px;
+    box-shadow: var(--shadow-sm);
+  }
+  section.card.discuss-card {
+    border-top: 4px solid var(--purple);
+  }
+  section h2 {
+    margin: 0 0 16px;
+    font-size: 20px;
+    line-height: 1.35;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  section h3 {
+    margin: 22px 0 10px;
+    font-size: 16px;
+    color: #1f2937;
+  }
+  .sec-tag {
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: 6px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid var(--accent-border);
+  }
+  .sec-tag.purple {
+    background: var(--purple-bg);
+    color: var(--purple);
+    border-color: var(--purple-border);
+  }
+  .sec-tag.green {
+    background: var(--green-bg);
+    color: var(--green);
+    border-color: var(--green-border);
+  }
+  .sec-tag.amber {
+    background: var(--amber-bg);
+    color: var(--amber);
+    border-color: var(--amber-border);
+  }
+
+  /* Callouts */
+  .callout {
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin: 14px 0 18px;
+    font-size: 14px;
+    border: 1px solid;
+  }
+  .callout-title {
+    font-weight: 700;
+    margin-bottom: 5px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .callout.info {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: #1e3a8a;
+  }
+  .callout.warn {
+    background: var(--amber-bg);
+    border-color: var(--amber-border);
+    color: #78350f;
+  }
+  .callout.danger {
+    background: var(--red-bg);
+    border-color: var(--red-border);
+    color: #7f1d1d;
+  }
+  .callout.success {
+    background: var(--green-bg);
+    border-color: var(--green-border);
+    color: #14532d;
+  }
+  .callout.discuss {
+    background: var(--purple-bg);
+    border-color: var(--purple-border);
+    color: #4c1d95;
+  }
+
+  /* Discussion -> Action Evolution Grid */
+  .evo-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin: 16px 0 20px;
+  }
+  .evo-box {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    background: var(--surface-soft);
+  }
+  .evo-box.q-box {
+    background: #faf5ff;
+    border-color: #e9d5ff;
+  }
+  .evo-box.a-box {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+  }
+  .evo-box h4 {
+    margin: 0 0 10px;
+    font-size: 14.5px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .evo-box.q-box h4 { color: var(--purple); }
+  .evo-box.a-box h4 { color: var(--green); }
+  .evo-box ul {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 13.8px;
+  }
+  .evo-box li { margin-bottom: 7px; }
+  .evo-box li:last-child { margin-bottom: 0; }
+
+  /* Tables */
+  .table-wrap {
+    overflow-x: auto;
+    margin: 14px 0 18px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    background: var(--surface);
+  }
+  th, td {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: #f3f4f6;
+    font-weight: 700;
+    color: #374151;
+    white-space: nowrap;
+  }
+  td.num, th.num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr.hl {
+    background: #eff6ff;
+    font-weight: 600;
+  }
+  tr.hl-green {
+    background: #f0fdf4;
+    font-weight: 600;
+  }
+  tr.hl-red {
+    background: #fef2f2;
+  }
+  .pill {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 999px;
+  }
+  .pill-ok { background: #dcfce7; color: #166534; }
+  .pill-warn { background: #fef3c7; color: #92400e; }
+  .pill-bad { background: #fee2e2; color: #991b1b; }
+
+  /* Figures */
+  figure {
+    margin: 16px 0 20px;
+    padding: 12px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 6px;
+    cursor: zoom-in;
+    transition: opacity 0.15s;
+  }
+  figure img:hover { opacity: 0.94; }
+  figcaption {
+    margin-top: 9px;
+    font-size: 12.8px;
+    color: var(--text-light);
+    text-align: center;
+  }
+  .fig-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin: 16px 0 20px;
+  }
+  .fig-pair figure { margin: 0; }
+
+  /* Code & inline */
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 13px;
+    background: #f3f4f6;
+    color: #1f2937;
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  ul, ol { padding-left: 20px; }
+  li { margin-bottom: 6px; }
+
+  /* Roadmap cards */
+  .road-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 14px;
+  }
+  .road-item {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 15px 17px;
+    background: var(--surface-soft);
+  }
+  .road-item.p0 {
+    border-left: 4px solid #dc2626;
+    background: #fffafa;
+  }
+  .road-item.p1 {
+    border-left: 4px solid #2563eb;
+  }
+  .road-item h4 {
+    margin: 0 0 6px;
+    font-size: 14.5px;
+  }
+  .road-item p {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--text-muted);
+  }
+
+  /* Lightbox */
+  .lightbox {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.9);
+    z-index: 9999;
+    padding: 24px;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    cursor: zoom-out;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox img {
+    max-width: 95vw;
+    max-height: 86vh;
+    border-radius: 8px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+    background: #fff;
+  }
+  .lightbox-cap {
+    margin-top: 12px;
+    color: #e2e8f0;
+    font-size: 13.5px;
+    text-align: center;
+    max-width: 900px;
+  }
+
+  @media (max-width: 1024px) {
+    .layout { grid-template-columns: 1fr; padding: 16px; }
+    .sidebar { position: static; max-height: none; }
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .evo-grid, .fig-pair, .road-grid { grid-template-columns: 1fr; }
+  }
+  @media print {
+    .sidebar, .lightbox { display: none !important; }
+    .layout { display: block; padding: 0; }
+    section.card { break-inside: avoid; box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="layout">
+  <!-- Sticky Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-title">阶段总结目录</div>
+    <ul class="toc">
+      <li><a href="#sec-overview">0. 执行摘要与口径说明</a></li>
+      <li><a href="#sec-day1">1. 战略纠偏与 Day 1 七路线拍板</a></li>
+      <li><a href="#sec-discuss-bank" class="discuss-link">2. ★ 关键讨论 #1：资产库溯源、族裔 Bias 与全身硬质检</a></li>
+      <li><a href="#sec-day3">3. Day 3 工程提速（4.1×）与双窗锁脸</a></li>
+      <li><a href="#sec-day45">4. Day 4–5 真实下游端到端训练（双口径）</a></li>
+      <li><a href="#sec-day6a">5. Day 6A 30 段综合隐私验收</a></li>
+      <li><a href="#sec-discuss-anatomy" class="discuss-link">6. ★ 关键讨论 #2：三腿缺陷、VLM 失效与体型匹配两全设计</a></li>
+      <li><a href="#sec-day6b">7. Day 6B HARPER 压测与中文 CLI 原型</a></li>
+      <li><a href="#sec-roadmap">8. 诚实边界与下一阶段路线</a></li>
+    </ul>
+    <div class="sidebar-meta">
+      <div><strong>文档性质</strong>：原型阶段技术记录</div>
+      <div><strong>代码分支</strong>：<code>proto_v1 @ 00ec4f8</code></div>
+      <div><strong>记录周期</strong>：2026-11-23 ~ 11-24</div>
+      <div><strong>数字基准</strong>：对齐 <code>STATUS.md</code> 与 <code>E7</code></div>
+      <div style="margin-top:6px;">提示：点击任意图片可全屏放大查看。</div>
+    </div>
+  </aside>
+
+  <!-- Main Column -->
+  <main>
+    <!-- Hero -->
+    <header class="hero" id="sec-overview">
+      <div class="badge-row">
+        <span class="badge badge-internal">阶段性原型记录</span>
+        <span class="badge badge-branch">服务器分支 proto_v1 @ 00ec4f8</span>
+        <span class="badge badge-date">2026-11-23 至 2026-11-24</span>
+      </div>
+      <h1>隐私数据管线原型冲刺（<code>proto_v1</code>）阶段总结报告</h1>
+      <p>
+        完整记录从暂停重型多指标刷分、开辟独立分支快跑闭环，到可控多元虚拟人资产库、4.1× 工程提速、真实下游端到端微调/从零训练双口径实证、30 段综合隐私验收、HARPER 低机位压力测试与端到端 CLI 原型的全过程；重点沉淀<strong>两次关键人工审查讨论（族裔 Bias / 域偏移权衡、三腿缺陷 / 跨性别与体型撕裂）</strong>如何直接驱动架构迭代与实证闭环。
+      </p>
+    </header>
+
+    <!-- KPI Dashboard -->
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">推理加速（单卡 4090 · 49 帧）</div>
+        <div class="kpi-val accent">49.7 秒/段</div>
+        <div class="kpi-sub"><code>S5_cut55_u15_pab</code>（8.1 GPU-s/视频秒）；较 50 步 <strong>4.1×</strong>、较 30 步 <strong>2.3×</strong>；峰值 12.28 GB</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">30 段综合隐私（单种子 vs 旧 R0）</div>
+        <div class="kpi-val green">跨段 R1 0.133</div>
+        <div class="kpi-sub">旧 R0 单种子 0.233（AUC 0.562 vs 0.633）；原片性别一致率降至精准随机 <strong>50.0%</strong>；人脸验证 <strong>0.112</strong></div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">真实下游 Fine-tune（yolo26n-pose）</div>
+        <div class="kpi-val green">Box 0.731 / Pose 0.573</div>
+        <div class="kpi-sub">达 <code>real</code> 上界的 <strong>91% / 82%</strong>，反超旧 R0（+4.0 / +1.8 pt）；重模糊塌至 0.088</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">真实下游 From-Scratch（零预训练）</div>
+        <div class="kpi-val accent">Box 0.364 / AP50 0.327</div>
+        <div class="kpi-sub">重模糊与涂灰骨架双双归零（<strong>0.000</strong>）；生成数据从纯随机权重学出 <code>real</code> 检测 76%</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">可控多元虚拟人资产库 v2</div>
+        <div class="kpi-val purple">76 / 80 张清洁全身</div>
+        <div class="kpi-sub">40% 中国/东亚 + 双脚踝硬质检 + Qwen3-VL 对齐 + 人工清扫 4 张解剖缺陷；支持 <code>body_build</code></div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">长视频锁脸 & 端到端 CLI 原型</div>
+        <div class="kpi-val">跨窗 OSNet 0.848</div>
+        <div class="kpi-sub">12.2s 双窗口独立生成不换脸；<code>cli_anonymize.py</code> 中文配权全链路 <code>QC=PASS</code></div>
+      </div>
+    </div>
+
+    <div class="callout warn">
+      <div class="callout-title">⚠️ 统计口径与边界严格声明（对齐 <code>AGENTS.md</code> 与 <code>STATUS.md</code>）</div>
+      <ul style="margin:4px 0 0;">
+        <li><strong>单种子原型口径 vs 主线 3 种子口径</strong>：本报告中 <code>proto_v1</code> 的 30 段综合隐私指标均为<strong>单种子快跑口径</strong>（对照旧 R0 30 步单种子），用于快速验证方向与架构收益；仓库主线默认工作点（旧 30 步 3 种子均值：同源 0.322、跨段 0.256，只入护栏、已超旧判据）历史数字保持不动。</li>
+        <li><strong>范式边界不变</strong>：本管线保留 17 点骨架与原始背景，<strong>只主张切断外观身份关联</strong>；DINOv2 去背景同源 AUC 仍为 0.987（同段姿态/物品/光影线索仍可关联）。</li>
+        <li><strong>旧 LoRA 合规边界</strong>：本周复用 <code>nc/step_10000</code> LoRA 快速打通闭环；其 Charades 非商用许可与以原图为目标的理论标签泄漏风险，仍需下一阶段通过可商用 <strong>Self-Reference 跨帧自监督重训</strong>根治。</li>
+      </ul>
+    </div>
+
+    <!-- Section 1 -->
+    <section class="card" id="sec-day1">
+      <h2><span class="sec-tag">Day 1</span> 战略纠偏与七条核心路线拍板</h2>
+      <p>
+        11-18 完成第三阶段 60 段门禁（<code>R*=R0</code>）后复盘发现：继续在旧框架里做 3 种子/60 段重型非劣刷分与冻结 V-JEPA 2 线性探针（E4b）消耗大量算力，却没有推进项目真正的核心原型交付——<strong>可控虚拟人资产库、工程可用速度、真实下游端到端微调验证、以及可播放的端到端 CLI</strong>。因此于 11-23 决定开辟物理隔离的分支 <code>proto_v1</code>（<code>$WORKTREE_ROOT/proto_v1</code>），改用“单种子快跑看图拍板 → 收口统一验收”的敏捷节奏。
+      </p>
+      <p>
+        Day 1 首先回答三个根源问题：① 不微调 VACE 直接喂参考图能否替代现有 LoRA？② 部件库以“单张离线合成全身图”还是“3 张独立部件图”还是“纯文本”接入更优？③ 现有 <code>nc/step_10000</code> LoRA 是否兼容 VACE 原生 <code>reference_images</code>？在 3 段代表样本（<code>0O6RK</code>、<code>O8T6G</code>、<code>17P5V</code>）上同台快测 7 条路线：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>路线</th>
+              <th>微调？</th>
+              <th class="num">检测 AP ↑</th>
+              <th class="num">姿态 AP (GT) ↑</th>
+              <th class="num">姿态 AP (端到端) ↑</th>
+              <th class="num">同源 OSNet ↓</th>
+              <th class="num">参考图 OSNet ↑</th>
+              <th class="num">段内一致 ↑</th>
+              <th class="num">结论</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>orig</code>（原视频参照）</td>
+              <td>—</td>
+              <td class="num">1.000</td>
+              <td class="num">1.000</td>
+              <td class="num">1.000</td>
+              <td class="num">1.000</td>
+              <td class="num">0.474</td>
+              <td class="num">0.907</td>
+              <td>上界参照</td>
+            </tr>
+            <tr>
+              <td><code>A_base_inpaint_ref</code></td>
+              <td>不微调</td>
+              <td class="num">0.820</td>
+              <td class="num">0.382</td>
+              <td class="num">0.370</td>
+              <td class="num">0.612</td>
+              <td class="num">0.711</td>
+              <td class="num">0.929</td>
+              <td><span class="pill pill-bad">灰底骨架渗成黑线/黑块</span></td>
+            </tr>
+            <tr>
+              <td><code>B_base_struct_ref</code></td>
+              <td>不微调</td>
+              <td class="num">0.869</td>
+              <td class="num">0.391</td>
+              <td class="num">0.399</td>
+              <td class="num">0.628</td>
+              <td class="num">0.713</td>
+              <td class="num">0.932</td>
+              <td><span class="pill pill-bad">同上，近景黑多边形</span></td>
+            </tr>
+            <tr>
+              <td><code>C_base_parts_ref</code>（3张散件）</td>
+              <td>不微调</td>
+              <td class="num">0.854</td>
+              <td class="num">0.269</td>
+              <td class="num">0.264</td>
+              <td class="num">0.595</td>
+              <td class="num">0.727</td>
+              <td class="num">0.955</td>
+              <td><span class="pill pill-bad">姿态暴跌且慢 17%</span></td>
+            </tr>
+            <tr>
+              <td><code>F_base_fullpose_ref</code></td>
+              <td>不微调</td>
+              <td class="num">0.810</td>
+              <td class="num">0.463</td>
+              <td class="num">0.471</td>
+              <td class="num">0.616</td>
+              <td class="num">0.726</td>
+              <td class="num">0.927</td>
+              <td><span class="pill pill-warn">贴回有浅灰边缘光晕</span></td>
+            </tr>
+            <tr>
+              <td><code>G_base_inpaint_noskel</code></td>
+              <td>不微调</td>
+              <td class="num">0.850</td>
+              <td class="num">0.264</td>
+              <td class="num">0.262</td>
+              <td class="num">0.628</td>
+              <td class="num"><strong>0.745</strong></td>
+              <td class="num">0.937</td>
+              <td><span class="pill pill-bad">无骨架动作漂移</span></td>
+            </tr>
+            <tr class="hl">
+              <td><strong><code>D_lora_full_ref</code>（选定底座）</strong></td>
+              <td><strong>LoRA 10k</strong></td>
+              <td class="num"><strong>0.956</strong></td>
+              <td class="num"><strong>0.716</strong></td>
+              <td class="num"><strong>0.725</strong></td>
+              <td class="num">0.631</td>
+              <td class="num"><strong>0.721</strong></td>
+              <td class="num">0.912</td>
+              <td><span class="pill pill-ok">姿态高 + 视觉强可控</span></td>
+            </tr>
+            <tr>
+              <td><code>E_lora_text_only</code>（纯文本）</td>
+              <td>LoRA 10k</td>
+              <td class="num">0.969</td>
+              <td class="num">0.774</td>
+              <td class="num">0.776</td>
+              <td class="num">0.632</td>
+              <td class="num">0.673</td>
+              <td class="num">0.925</td>
+              <td>参考外观锁定明显更弱</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="fig-pair">
+        <figure>
+          <img src="../figures/proto_v1_day1_compare.jpg" alt="Day 1 七条路线第 24 帧全景对比">
+          <figcaption>图 1-1：Day 1 七条路线第 24 帧对比——5 条不微调均现黑块/光晕/丢姿态，<code>D_lora_full_ref</code> 兼具结构精度与视觉锁定</figcaption>
+        </figure>
+        <figure>
+          <img src="../figures/proto_v1_day1_temporal.jpg" alt="Day 1 时序稳定性对比">
+          <figcaption>图 1-2：<code>0O6RK</code> 第 0/24/48 帧时序稳定性对比</figcaption>
+        </figure>
+      </div>
+
+      <div class="callout info">
+        <div class="callout-title">💡 核心机理解构：为何 <code>D_lora_full_ref</code> 神奇兼容？</div>
+        旧 <code>nc/step_10000</code> LoRA 仅挂载在 15 个 VACE 条件适配块（约 1% 参数），负责把“灰底粗轮廓+彩色骨架”干净翻译为空间动作约束（消除黑线/黑块）；而 30 个 DiT 主干块完全冻结，原生保留了将 <code>reference_images</code> 拼作隐空间第 0 帧并跨帧搬运外貌材质的能力。同时实证表明：<strong>属性层解耦、输入层离线合成为单张纯白底全身图</strong>，在姿态保真（0.391 vs 0.269）与速度（快 17%）上全面优于散装多部件输入。
+      </div>
+    </section>
+
+    <!-- Section 2: Key Discussion #1 -->
+    <section class="card discuss-card" id="sec-discuss-bank">
+      <h2><span class="sec-tag purple">★ 关键讨论与推进 #1</span> 虚拟人资产库 v1 → v2：溯源、SDXL 族裔 Bias、半身截断与评测域偏移权衡</h2>
+      <p>
+        Day 2 首版建成 60 人纯白底资产库 <code>asset_bank_v1</code>（YOLO11x 单人校验 + SAM 2.1 纯白抠底，耗时 8.8 分钟，两两 OSNet 相似度均值 0.495）。但复盘总览图后，我们围绕<strong>数据来源合规性、族裔 Bias、全身截断、以及下游评测域偏移</strong>展开了四轮关键追问，直接催生了架构级的 <code>asset_bank_v2</code> 升级：
+      </p>
+
+      <div class="evo-grid">
+        <div class="evo-box q-box">
+          <h4>💬 我们的核心追问与问题诊断</h4>
+          <ul>
+            <li><strong>资产库从哪来？为什么是全身而不是散装组件？</strong> 明确必须 100% 由 <code>sdxl-base-1.0</code> 离线生成，绝不从真人数据集截图（避免把隐私与肖像权风险转嫁给第三方真人）；属性层解耦组合，但输入 VACE 必须合成为完整全身图（Day 1 已证散装 3 图姿态塌方）。</li>
+            <li><strong>为什么 v1 全是白人/黑人，几乎没有中国人/汉人？</strong> 复盘发现 v1 只写了 4 档肤色、未显式指定族裔，受 SDXL 西方预训练语料 Bias 影响，默认几乎全部生成欧美面孔，脱离国内家庭场景目标用户。</li>
+            <li><strong>v1 里约 7–8 张下半身被截断，会影响后续采样吗？</strong> 会！视频出现全身或机器人低机位拍腿脚时，半身参考图会让下半身退回盲猜并导致跨窗下装漂移（Day 3 第 1 行抽到 <code>vh_036</code> 直观印证）。</li>
+            <li><strong>下游训练与评测集（Charades/COCO）里中国人较少，全换汉人面孔会引入评测域偏移吗？</strong> 一针见血！若库内 100% 锁死单一东亚面孔，在“生成数据微调 vs 真实数据微调”科研对照里会混入人口学域偏移变量；反之没有东亚人又无法满足国内落地。</li>
+          </ul>
+        </div>
+        <div class="evo-box a-box">
+          <h4>🚀 直接驱动的工程升级（<code>asset_bank_v2</code>）</h4>
+          <ul>
+            <li><strong>显式族裔分层建库（80 人多元带标签）</strong>：按 <strong>40% 中国/东亚（32 人）+ 25% 欧美白人（20 人）+ 20% 非裔（16 人）+ 15% 南亚/拉丁（12 人）</strong> 均衡构建，穿搭改为自然日常居家/休闲装，彻底告别“欧美影楼风”。</li>
+            <li><strong>新增第 3 关 <code>ViTPose-B</code> 全身关键点硬门槛</strong>：必须同时检出头、双肩、双髋、双膝及<strong>双脚踝 <code>conf ≥ 0.4</code></strong> 且头脚不贴边；自动拦截重试 <strong>65 次</strong>，最终 <strong>80/80 从头到脚连鞋完整无截断</strong> + SAM 2.1 纯白底（耗时 964s，峰值 10.86 GB，两两 OSNet 均值 0.493）。</li>
+            <li><strong>运行时 <code>ethnicity_weights</code> 可配权采样</strong>：同一套库，Charades/COCO 科研对比用 <code>balanced</code> 全库多元采样消除域偏移；国内家庭演示/落地一键切 <code>--ethnicity-preset chinese</code>，无需重建资产库。</li>
+            <li><strong>Qwen3-VL-8B 图文对齐反写</strong>：Day 3b 发现 SDXL 偶发把上下装颜色画反（如 <code>vh2_011</code> 橙上衣灰裤画成灰上衣橙裤）导致图文打架 → Day 4 前用 Qwen3-VL-8B（195.7s）按实际像素为全库 80 张图反写 <code>vlm_appearance_desc</code>，100% 消除图文冲突。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="fig-pair">
+        <figure>
+          <img src="../figures/proto_v1_asset_bank_v1.jpg" alt="资产库 v1（60人）">
+          <figcaption>图 2-1：升级前 <code>asset_bank_v1</code>（60 人）——明显欧美 Bias，且可见约 7–8 张膝上/半身截断图</figcaption>
+        </figure>
+        <figure>
+          <img src="../figures/proto_v1_asset_bank_v2.jpg" alt="资产库 v2（80人）">
+          <figcaption>图 2-2：升级后 <code>asset_bank_v2</code>（80 人）——40% 中国/东亚日常人物，80/80 双脚踝完整全身纯白底（后在第 6 章人工复核剔除 4 张畸形，净留 76 张）</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Section 3 -->
+    <section class="card" id="sec-day3">
+      <h2><span class="sec-tag">Day 3 & 3b</span> 工程提速（4.1×）与 12.2 秒双窗口跨窗锁脸</h2>
+      <p>
+        在独占单张 RTX 4090（GPU 1）上，基于 <code>D_lora_full_ref</code> 递进组合 4 项零重训推理优化：<strong>UniPC 求解器降步数（15 步，shift=5）+ VAE bf16 降显存 + 后 45% 去噪步 CFG=1.0 截断 + PAB（skip=2，覆盖主干 <code>blocks</code> 与 <code>vace_blocks</code>）</strong>：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>配置档位</th>
+              <th>核心改动</th>
+              <th class="num">检测 AP ↑</th>
+              <th class="num">姿态(GT) ↑</th>
+              <th class="num">姿态(端到端) ↑</th>
+              <th class="num">同源 OSNet ↓</th>
+              <th class="num">参考 OSNet ↑</th>
+              <th class="num">耗时 (s/段) ↓</th>
+              <th class="num">峰值 GB</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>S0_cfg2_e25</code></td>
+              <td>CFG 2.0 + Euler 25 步 + VAE fp32（锚点）</td>
+              <td class="num">0.948</td>
+              <td class="num">0.658</td>
+              <td class="num">0.643</td>
+              <td class="num">0.607</td>
+              <td class="num">0.621</td>
+              <td class="num">106.0</td>
+              <td class="num">13.49</td>
+            </tr>
+            <tr>
+              <td><code>S1_sc07_e25</code></td>
+              <td>LoRA scale=0.7（压低旧先验）</td>
+              <td class="num">0.949</td>
+              <td class="num">0.655</td>
+              <td class="num">0.647</td>
+              <td class="num">0.620</td>
+              <td class="num"><strong>0.645</strong></td>
+              <td class="num">105.0</td>
+              <td class="num">13.49</td>
+            </tr>
+            <tr>
+              <td><code>S2_unipc18_bf16</code></td>
+              <td>UniPC 18 步 + VAE bf16（立省 4.1 GB）</td>
+              <td class="num">0.953</td>
+              <td class="num">0.647</td>
+              <td class="num">0.644</td>
+              <td class="num">0.615</td>
+              <td class="num">0.625</td>
+              <td class="num">76.5</td>
+              <td class="num"><strong>9.35</strong></td>
+            </tr>
+            <tr>
+              <td><code>S3_cut55_u18</code></td>
+              <td>S2 + 后 45% 步 CFG=1.0 截断（保真备选档）</td>
+              <td class="num"><strong>0.959</strong></td>
+              <td class="num">0.660</td>
+              <td class="num">0.651</td>
+              <td class="num">0.611</td>
+              <td class="num">0.626</td>
+              <td class="num">61.5</td>
+              <td class="num">9.36</td>
+            </tr>
+            <tr>
+              <td><code>S4_cut55_u18_pab</code></td>
+              <td>S3 + PAB (skip=2)</td>
+              <td class="num">0.950</td>
+              <td class="num">0.674</td>
+              <td class="num">0.653</td>
+              <td class="num">0.602</td>
+              <td class="num">0.626</td>
+              <td class="num">56.1</td>
+              <td class="num">12.28</td>
+            </tr>
+            <tr class="hl-green">
+              <td><strong><code>S5_cut55_u15_pab</code></strong></td>
+              <td><strong>S4 降为 UniPC 15 步（当前默认快档）</strong></td>
+              <td class="num">0.955</td>
+              <td class="num"><strong>0.681</strong></td>
+              <td class="num"><strong>0.665</strong></td>
+              <td class="num"><strong>0.602</strong></td>
+              <td class="num">0.626</td>
+              <td class="num"><strong>49.7</strong></td>
+              <td class="num">12.28</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="fig-pair">
+        <figure>
+          <img src="../figures/proto_v1_day3_speed.jpg" alt="Day 3 六档加速与调优对比">
+          <figcaption>图 3-1：Day 3 六档递进提速第 24 帧对比——49.7s 档肉眼几乎无损，零偏色/黑块</figcaption>
+        </figure>
+        <figure>
+          <img src="../figures/proto_v1_day3_dual_strip.jpg" alt="Day 3b 12.2秒双窗口跨窗锁脸">
+          <figcaption>图 3-2：Day 3b <code>0O6RK</code> 12.2s 双窗口独立生成（种子 501/902，锁定 <code>vh2_011</code>）——跨窗 OSNet 余弦 <strong>0.8475</strong></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Section 4 -->
+    <section class="card" id="sec-day45">
+      <h2><span class="sec-tag green">Day 4–5</span> 真实下游端到端训练实证（<code>yolo26n-pose</code>：Fine-tune + From-Scratch 双口径）</h2>
+      <p>
+        为彻底告别“冻结大模型线性探针（E4b）”的高估偏差，在 <code>E4-train</code>（与 LoRA 训练集 0 重叠）上切分 <strong>30 人 220 窗训练 + 4 人 30 窗验证</strong>（每 4 帧抽 1 帧，共 2,860 训练帧 + 390 验证帧），配对构造 5 组训练数据（共享同一套管线原始条件提取标签），并引入双重无循环测试集：
+      </p>
+      <ul>
+        <li><strong>Home 未见新人测试集</strong>：<code>E4-test</code> 17 位未见新人 / 170 段 / 1,020 帧真实视频，由独立于 ViTPose-B 的强教师 <strong><code>yolo26x-pose.pt</code>（121M）</strong> 标定参照；</li>
+        <li><strong>COCO val2017 真值集</strong>：全部 2,693 张含人图像（<strong>100% 人工标注真值</strong>），检验是否过拟合生成伪影。</li>
+      </ul>
+
+      <h3>4.1 预训练全参微调（Fine-tune，<code>yolo26n-pose.pt</code>，25 epochs）</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>训练数据版本</th>
+              <th class="num">Home Box mAP ↑</th>
+              <th class="num">Home Pose mAP ↑</th>
+              <th class="num">Home Pose AP50 ↑</th>
+              <th class="num">COCO Box (GT) ↑</th>
+              <th class="num">COCO Pose (GT) ↑</th>
+              <th class="num">占 <code>real</code> (Box / Pose)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>zero_shot</code>（11.8万 COCO 预训练未微调）</td>
+              <td class="num">0.8544</td>
+              <td class="num">0.7499</td>
+              <td class="num">0.9287</td>
+              <td class="num">0.4501</td>
+              <td class="num">0.3340</td>
+              <td class="num">同源预训练基准</td>
+            </tr>
+            <tr class="hl-red">
+              <td><code>gray_skeleton</code>（涂灰 + 骨架）</td>
+              <td class="num">0.0013</td>
+              <td class="num"><strong>0.0000</strong></td>
+              <td class="num">0.0001</td>
+              <td class="num">0.0026</td>
+              <td class="num">0.0013</td>
+              <td class="num">0.2% / 0.0%（崩盘）</td>
+            </tr>
+            <tr class="hl-red">
+              <td><code>body_blur_h</code>（全身重模糊）</td>
+              <td class="num">0.1335</td>
+              <td class="num"><strong>0.0882</strong></td>
+              <td class="num">0.2208</td>
+              <td class="num">0.0147</td>
+              <td class="num">0.0078</td>
+              <td class="num">16.7% / 12.6%（塌方）</td>
+            </tr>
+            <tr>
+              <td><code>old_r0_gen</code>（旧 R0，115s/段，无资产库）</td>
+              <td class="num">0.6910</td>
+              <td class="num">0.5546</td>
+              <td class="num">0.8189</td>
+              <td class="num">0.2295</td>
+              <td class="num">0.1513</td>
+              <td class="num">86.2% / 79.0%</td>
+            </tr>
+            <tr class="hl-green">
+              <td><strong><code>proto_v1_gen</code>（新原型，49.7s/段，v2 资产库）</strong></td>
+              <td class="num"><strong>0.7313</strong></td>
+              <td class="num"><strong>0.5727</strong></td>
+              <td class="num"><strong>0.8403</strong></td>
+              <td class="num">0.1990</td>
+              <td class="num">0.1391</td>
+              <td class="num"><strong>91.2% / 81.6%</strong></td>
+            </tr>
+            <tr>
+              <td><code>real</code>（真实原始视频上界）</td>
+              <td class="num">0.8018</td>
+              <td class="num">0.7017</td>
+              <td class="num">0.9013</td>
+              <td class="num">0.3126</td>
+              <td class="num">0.2307</td>
+              <td class="num">100% / 100%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>4.2 从零随机初始化训练（From-Scratch，<code>yolo26n-pose.yaml</code>，45 epochs，零预训练先验）</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>训练数据版本（零预训练）</th>
+              <th class="num">Home Box mAP ↑</th>
+              <th class="num">Home Pose mAP ↑</th>
+              <th class="num">Home Pose AP50 ↑</th>
+              <th class="num">COCO Box (GT) ↑</th>
+              <th class="num">COCO Pose (GT) ↑</th>
+              <th class="num">占 <code>real</code> (Box / Pose / AP50)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="hl-red">
+              <td><code>gray_skeleton</code></td>
+              <td class="num">0.0010</td>
+              <td class="num"><strong>0.0000</strong></td>
+              <td class="num">0.0000</td>
+              <td class="num">0.0001</td>
+              <td class="num">0.0000</td>
+              <td class="num">0.2% / 0.0% / 0.0%</td>
+            </tr>
+            <tr class="hl-red">
+              <td><code>body_blur_h</code></td>
+              <td class="num">0.0062</td>
+              <td class="num"><strong>0.0000</strong></td>
+              <td class="num">0.0001</td>
+              <td class="num">0.0021</td>
+              <td class="num">0.0005</td>
+              <td class="num">1.3% / 0.0% / 0.0%</td>
+            </tr>
+            <tr>
+              <td><code>old_r0_gen</code>（旧默认 30 步，115s/段）</td>
+              <td class="num">0.3742</td>
+              <td class="num">0.1177</td>
+              <td class="num">0.3753</td>
+              <td class="num">0.0435</td>
+              <td class="num">0.0093</td>
+              <td class="num">77.8% / 58.5% / 67.7%</td>
+            </tr>
+            <tr class="hl">
+              <td><strong><code>proto_v1_gen</code>（新原型，49.7s/段）</strong></td>
+              <td class="num"><strong>0.3638</strong></td>
+              <td class="num"><strong>0.1052</strong></td>
+              <td class="num"><strong>0.3271</strong></td>
+              <td class="num">0.0387</td>
+              <td class="num">0.0085</td>
+              <td class="num"><strong>75.7% / 52.3% / 59.0%</strong></td>
+            </tr>
+            <tr>
+              <td><code>real</code>（真实原始视频上界）</td>
+              <td class="num">0.4808</td>
+              <td class="num">0.2013</td>
+              <td class="num">0.5541</td>
+              <td class="num">0.0655</td>
+              <td class="num">0.0171</td>
+              <td class="num">100% / 100% / 100%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure>
+        <img src="../figures/proto_v1_day4_samples.jpg" alt="Day 4 五组配对训练样本抽检">
+        <figcaption>图 4-1：Day 4 五组配对训练样本抽检——<code>proto_v1_gen</code> 在暗光/逆光下的外观清晰度与多样性显著优于 <code>old_r0_gen</code></figcaption>
+      </figure>
+
+      <div class="fig-pair">
+        <figure>
+          <img src="../figures/proto_v1_day5_pose_bar.png" alt="Fine-tune 六组对比柱状图">
+          <figcaption>图 4-2：Fine-tune 双测试集对比——<code>proto_v1_gen</code> 反超旧 R0 +4.0 / +1.8 pt，领先重模糊 5.5×–6.5×</figcaption>
+        </figure>
+        <figure>
+          <img src="../figures/proto_v1_day5_dual_bar.png" alt="From-Scratch vs Fine-tune 双口径对比">
+          <figcaption>图 4-3：From-Scratch vs Fine-tune 双口径终极对比——零预训练下涂灰与模糊彻底归零（0.000）</figcaption>
+        </figure>
+      </div>
+
+      <div class="callout success">
+        <div class="callout-title">✅ 双口径核心洞察（含坦诚差距解读）</div>
+        <ul style="margin:4px 0 0;">
+          <li><strong>生成式匿名的不可替代性被双口径铁证</strong>：此前冻结 V-JEPA 2 线性探针高估了模糊的可用性；一旦切到真实端到端训练，重模糊在 Fine-tune 中塌至 0.088、在 From-Scratch 中更是彻底归零（0.000），而生成式数据能从随机权重实打实教会模型检测与姿态。</li>
+          <li><strong>为何 Fine-tune 中 <code>real &lt; zero_shot</code>？</strong> <code>zero_shot</code> 在 11.8 万张 COCO 上与教师 <code>yolo26x-pose</code> 同源预训练；在仅 2,860 帧 480p 单人 Charades 帧（ViTPose-B 标签）上全参微调会带来域收缩与跨标注口径偏移。From-Scratch 彻底剥离了这一混淆因素。</li>
+          <li><strong>Fine-tune vs From-Scratch 的真实权衡</strong>：实用微调下 <code>proto_v1_gen</code> 靠强外观多样性反超 <code>old_r0_gen</code>；从零小样本下 <code>old_r0_gen</code> 微幅领先（0.118 vs 0.105），反映了 15 步+PAB 提速 2.3× 与更强隐私换装带来的轻微细粒度平滑，且 <code>proto_v1_gen</code> 距 <code>real</code> 仍存在明确 Sim2Real 差距（0.105 vs 0.201）。</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Section 5 -->
+    <section class="card" id="sec-day6a">
+      <h2><span class="sec-tag">Day 6A</span> 标准 30 段综合隐私与效用验收（单种子）</h2>
+      <p>
+        在标准 30 段 <code>subset_E2R</code>（10 人 × 3 段，49 帧、8 fps）上，以 <code>S5_cut55_u15_pab + asset_bank_v2</code>（含 Qwen3-VL 图文对齐）单种子全量生成（总耗时 30.6 分钟，均 <strong>56.4 秒/段</strong>，峰值 12.28–14.92 GB），与原片及旧默认工作点 <code>old_r0</code>（30 步单种子）做 5 维度正面验收：
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>方法（30 段单种子）</th>
+              <th class="num">检测 AP ↑</th>
+              <th class="num">姿态(GT/端到端) ↑</th>
+              <th class="num">KD ↓</th>
+              <th class="num">同源 R1 / AUC ↓</th>
+              <th class="num">跨段 R1 / AUC ↓</th>
+              <th class="num">会话内 R1 ↑</th>
+              <th class="num">人体内部<code>in</code> R1 ↓</th>
+              <th class="num">ArcFace 验证 ↓</th>
+              <th class="num">人脸重检出</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>orig</code></td>
+              <td class="num">0.999</td>
+              <td class="num">0.999 / 0.997</td>
+              <td class="num">0.000</td>
+              <td class="num">1.000 / 1.000</td>
+              <td class="num">0.533 / 0.843</td>
+              <td class="num">1.000</td>
+              <td class="num">1.000</td>
+              <td class="num">1.000</td>
+              <td class="num">1.000</td>
+            </tr>
+            <tr>
+              <td><code>old_r0</code>（30 步单种子）</td>
+              <td class="num">0.884</td>
+              <td class="num">0.599 / 0.596</td>
+              <td class="num">0.277</td>
+              <td class="num">0.267 / 0.777</td>
+              <td class="num">0.233 / 0.633</td>
+              <td class="num">1.000</td>
+              <td class="num">0.300</td>
+              <td class="num">0.148</td>
+              <td class="num">0.830</td>
+            </tr>
+            <tr class="hl-green">
+              <td><strong><code>proto_v1</code>（56.4s/段）</strong></td>
+              <td class="num"><strong>0.900</strong></td>
+              <td class="num">0.515 / 0.518</td>
+              <td class="num">0.396</td>
+              <td class="num">0.267 / <strong>0.755</strong></td>
+              <td class="num"><strong>0.133 / 0.562</strong></td>
+              <td class="num">0.967</td>
+              <td class="num"><strong>0.133</strong></td>
+              <td class="num"><strong>0.112</strong></td>
+              <td class="num"><strong>0.851</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>非衣着诊断（DINOv2 去背景 <code>dino_fg</code>）与 Qwen3-VL 人群属性隐私审计</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>诊断 / 审计维度</th>
+              <th class="num"><code>old_r0</code></th>
+              <th class="num"><strong><code>proto_v1</code></strong></th>
+              <th>随机 / 参照解读</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>DINOv2 去背景 · 跨段 R1 / AUC ↓</td>
+              <td class="num">0.267 / 0.646</td>
+              <td class="num"><strong>0.133</strong> / 0.641</td>
+              <td>原视频 0.433 / 0.777；跨段通用特征关联率减半</td>
+            </tr>
+            <tr>
+              <td>DINOv2 去背景 · 同源 R1 / AUC ↓</td>
+              <td class="num">1.000 / 1.000</td>
+              <td class="num">0.900 / 0.987</td>
+              <td>诚实标明物理边界：同段姿态、物品与光影仍可被非外观特征关联</td>
+            </tr>
+            <tr class="hl-green">
+              <td>Qwen3-VL 原片-生成 · <strong>性别一致率</strong> ↓</td>
+              <td class="num">0.682 (n=22)</td>
+              <td class="num"><strong>0.500 (n=18)</strong></td>
+              <td>随机 ~0.50；彻底切断原人性别泄露（旧 R0 存在明显 68.2% 泄露）</td>
+            </tr>
+            <tr>
+              <td>Qwen3-VL 原片-生成 · 肤色一致率 ↓</td>
+              <td class="num">0.500 (n=26)</td>
+              <td class="num"><strong>0.444 (n=27)</strong></td>
+              <td>随机 ~0.33</td>
+            </tr>
+            <tr class="hl-green">
+              <td>Qwen3-VL 原片-生成 · <strong>上衣颜色一致率</strong> ↓</td>
+              <td class="num">0.200 (n=30)</td>
+              <td class="num"><strong>0.067 (n=30)</strong></td>
+              <td>随机 ~0.09；彻底切断原片衣着泄露</td>
+            </tr>
+            <tr class="hl">
+              <td>Qwen3-VL 生成-资产 · <strong>性别 / 上衣听话率</strong> ↑</td>
+              <td class="num">—</td>
+              <td class="num"><strong>0.895 / 0.833</strong></td>
+              <td>虚拟人资产库高度可控（肤色受室内暗光影响 0.483）</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure>
+        <img src="../figures/proto_v1_day6_30clips_grid10.jpg" alt="Day 6A 10人四栏对比">
+        <figcaption>图 5-1：Day 6A 30 段中 10 位不同 subject 四栏对比（原图 | 资产 v2 | 旧 R0 30 步 | proto_v1）——左侧第 3 行 <code>vh2_037</code> 触发了下章关键讨论</figcaption>
+      </figure>
+    </section>
+
+    <!-- Section 6: Key Discussion #2 -->
+    <section class="card discuss-card" id="sec-discuss-anatomy">
+      <h2><span class="sec-tag purple">★ 关键讨论与推进 #2</span> 三条腿缺陷、VLM 质检失效反面实证、与“性别解耦 + 体型匹配”两全设计</h2>
+      <p>
+        人工精看图 5-1（<code>proto_v1_day6_30clips_grid10.jpg</code>）时，立即揪出两个此前纯看均值汇总表极易忽略的严重工程问题，并通过逐段量化拆解与反面实证，形成了本阶段最有价值的方法论沉淀：
+      </p>
+
+      <div class="evo-grid">
+        <div class="evo-box q-box">
+          <h4>💬 我们的两个关键质疑与发现</h4>
+          <ul>
+            <li><strong>问题 A（左侧第 3 行黄衣印度裔女性有三条腿）</strong>：<code>vh2_037_so_w_yellow</code> 存在明显的三条腿/三只白鞋 SDXL 畸形。为何绕过了 YOLO11x + ViTPose-B？因为 YOLO 仍判单人，而 ViTPose-B 只挑最置信的 2 只脚踝，对“多出来的第 3 条腿”完全无感。</li>
+            <li><strong>问题 B（采样时是否至少需要男女匹配？体型差异过大会毁掉重建质量吗？）</strong>：直觉上若壮硕男性抽到娇小女性，硬塞进粗轮廓会导致肢体挤压、姿态塌方；但若强制同性别采样，在 2–4 人家庭场景又会直接泄露原人性别准标识符（退回旧 R0 68.2% 泄露）。</li>
+          </ul>
+        </div>
+        <div class="evo-box a-box">
+          <h4>🔬 量化拆解与两全落地</h4>
+          <ul>
+            <li><strong>30 段逐段跨性别拆组实证</strong>：将 24 段性别明确片段拆组后惊人发现——<strong>女换男（<code>woman→man</code>, n=8）相对旧 R0 姿态均差 <code>+0.005</code>（零损伤）</strong>；而<strong>男换女（<code>man→woman</code>, n=8）8/8 全部下跌、均差 <code>−0.104</code></strong>（壮硕男 <code>17P5V</code> −0.202、<code>4BIMI</code> −0.188）。真因是<strong>宽大轮廓硬塞纤瘦资产的体型撕裂</strong>，而非单纯性别不同！</li>
+            <li><strong>两全采样器（<code>--match-mode body_build</code>）</strong>：按躯干中段宽瘦比三分位把清洁资产划为 <code>slim / medium / broad</code>（各档内男女自然均衡，如 <code>broad</code> 为 13 女 / 12 男）；推理时仅从粗人框估算目标体型档位，<strong>同体型内性别仍 50/50 独立随机</strong>，兼顾性别隐私与姿态保真（同时保留 <code>random</code> 与 <code>same_gender</code> 可选）。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout danger">
+        <div class="callout-title">🚨 重要反面实证：8B 级 VLM 不可单作解剖畸形硬闸门</div>
+        最初尝试新增第 4 关 <code>Qwen3-VL-8B</code> 全库扫描（<code>proto_v1/audit_bank_anatomy.py</code>），结果对全库 80 张图返回 <strong><code>0/80</code> 漏检</strong>；即便把原生分辨率下肢局部放大裁出、在 prompt 中显式要求数鞋，<code>Qwen3-VL-8B</code> 仍因“正常人=2 只脚”的强烈语言先验，把 3 只鞋的 <code>vh2_037</code> 和缺失右脚仅 1 只鞋的 <code>vh2_067</code> 统统错判为 <code>num_shoes=2, defect=false</code>（仅对 <code>vh2_044</code> 报出 <code>num_shoes=1</code> 却仍标 <code>defect=false</code>）。<br>
+        <strong>最终工程解法</strong>：改用<strong>纯白底边界泛洪掩码扫描线几何初筛 + 放大下肢拼图 2 分钟人工终审</strong>，一次揪出全部 <strong>4/80（5.0%）</strong> 缺陷资产并固化至 <code>anatomy_denylist.json</code> 由 <code>AssetBank</code> 自动排除：
+        <code>vh2_037_so_w_yellow</code>（3 腿 3 鞋）、<code>vh2_044_ch_w_blue</code>（双腿缠绕融合仅 1 脚）、<code>vh2_067_ch_w_blue</code>（缺右脚仅 1 鞋）、<code>vh2_063_ch_w_red</code>（单侧垂地大披毯遮腿），清洁活跃池净留 <strong>76 张</strong>（中 29 / 白 20 / 黑 16 / 南拉 11）。
+      </div>
+
+      <h3>4 段最重掉分样本 <code>--match-mode body_build</code> 定向 A/B 实测</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>片段（估算体型）</th>
+              <th class="num">旧 R0 姿态 AP</th>
+              <th class="num"><code>proto_v1</code> 随机 (<code>slim</code>)</th>
+              <th class="num"><code>proto_v1</code> <code>body_build</code></th>
+              <th class="num">姿态变化</th>
+              <th>看图定位的深层真因</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="hl-green">
+              <td><strong><code>17P5V</code></strong>（<code>broad</code> 壮硕男）</td>
+              <td class="num">0.706</td>
+              <td class="num">0.504（<code>vh2_037</code> 三腿瘦女）</td>
+              <td class="num"><strong>0.690</strong>（<code>vh2_079</code> <code>man/broad</code>）</td>
+              <td class="num"><strong>+0.186</strong></td>
+              <td><strong>立竿见影！</strong>几乎 100% 追平旧 R0，盘子与肩臂完全自然</td>
+            </tr>
+            <tr>
+              <td><code>K6W5I</code>（<code>medium</code> 背面女）</td>
+              <td class="num">0.621</td>
+              <td class="num">0.251（<code>woman/slim</code>）</td>
+              <td class="num">0.222（<code>woman/slim</code>）</td>
+              <td class="num">−0.029</td>
+              <td><code>medium</code> 仍回退抽 <code>slim</code>；且肉眼姿态完全自然，系背面宽松衣着拉偏严格 OKS</td>
+            </tr>
+            <tr>
+              <td><code>8MQH6</code>（<code>broad</code> 侧脸戴帽）</td>
+              <td class="num">0.291</td>
+              <td class="num">0.024（<code>man/slim</code>）</td>
+              <td class="num">0.008（<code>man/medium</code>）</td>
+              <td class="num">−0.016</td>
+              <td><strong>新揪出衣着坑</strong>：抽到紫色<strong>连帽卫衣</strong>（<code>vh2_006</code>），VACE 把兜帽扣住整张脸导致头部关键点全失</td>
+            </tr>
+            <tr>
+              <td><code>1440M</code>（<code>medium</code> 暗光抱枕）</td>
+              <td class="num">0.409</td>
+              <td class="num">0.276（<code>man/slim</code>）</td>
+              <td class="num">0.205（<code>woman/broad</code>）</td>
+              <td class="num">−0.071</td>
+              <td>暗光粗掩码吃掉半个白枕，换亮色裤与长发偏离原暗色轮廓</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure>
+        <img src="../figures/proto_v1_day6_bodybuild_ab.jpg" alt="Day 6C 4段最重掉分样本 body_build 定向 A/B 对比">
+        <figcaption>图 6-1：4 段定向 A/B 对比——第 3 行 <code>17P5V</code> 一次拉回 +0.186；第 2 行 <code>8MQH6</code> 清晰暴露连帽卫衣兜帽遮脸的新隐患；同时也解释了为何冻结 ViTPose 掉分但真实下游微调反而胜出旧 R0</figcaption>
+      </figure>
+    </section>
+
+    <!-- Section 7 -->
+    <section class="card" id="sec-day6b">
+      <h2><span class="sec-tag">Day 6B</span> HARPER 四足机器人压力测试 & CLI 中文配权端到端原型</h2>
+
+      <h3>7.1 HARPER（Spot 机器人）6 序列无预筛低机位/截断压力测试</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>HARPER 序列</th>
+              <th>机位与极端难点</th>
+              <th class="num">原片检出率</th>
+              <th class="num">生成检出率</th>
+              <th class="num">均值可见点</th>
+              <th class="num">耗时 (s)</th>
+              <th>目检结论</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>t_act1_0_hand_color</code></td>
+              <td>臂部 RGB · 侧缘无头半身</td>
+              <td class="num">0.857</td>
+              <td class="num">0.755</td>
+              <td class="num">11.3</td>
+              <td class="num">80.4</td>
+              <td><span class="pill pill-ok">自然换装，不乱补头</span></td>
+            </tr>
+            <tr>
+              <td><code>t_act2_hand_color</code></td>
+              <td>臂部 RGB · 贴脸大躯干特写</td>
+              <td class="num">0.551</td>
+              <td class="num">0.551</td>
+              <td class="num">12.9</td>
+              <td class="num">75.8</td>
+              <td><span class="pill pill-ok">满屏躯干换衣稳定</span></td>
+            </tr>
+            <tr>
+              <td><code>t_act3_hand_color</code></td>
+              <td>臂部 RGB · 大量无人空镜</td>
+              <td class="num">0.224</td>
+              <td class="num">0.245</td>
+              <td class="num">15.5</td>
+              <td class="num">76.5</td>
+              <td><span class="pill pill-ok">空镜干净不造鬼影</span></td>
+            </tr>
+            <tr>
+              <td><code>t_act4_hand_color</code></td>
+              <td>臂部 RGB · 大量无人空镜</td>
+              <td class="num">0.306</td>
+              <td class="num">0.306</td>
+              <td class="num">15.1</td>
+              <td class="num">77.5</td>
+              <td><span class="pill pill-ok">人物入画稳定检出</span></td>
+            </tr>
+            <tr class="hl-red">
+              <td><code>t_act2_frontright_fisheye</code></td>
+              <td>机身<strong>黑白鱼眼</strong> · 倾斜低机位仅见双腿</td>
+              <td class="num">1.000</td>
+              <td class="num">1.000</td>
+              <td class="num">9.6</td>
+              <td class="num">82.7</td>
+              <td><span class="pill pill-warn">双腿稳，但黑白底塞入彩衣（域失配）</span></td>
+            </tr>
+            <tr class="hl-red">
+              <td><code>t_act5_left_fisheye</code></td>
+              <td>机身<strong>黑白鱼眼</strong> · 逆光低机位行走</td>
+              <td class="num">1.000</td>
+              <td class="num">1.000</td>
+              <td class="num">10.9</td>
+              <td class="num">77.3</td>
+              <td><span class="pill pill-warn">双腿稳，但黑白底带轻微彩袖色溢</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>7.2 单命令端到端 CLI 中文配权 12.2 秒双窗口演示（<code>proto_v1/cli_anonymize.py</code>）</h3>
+      <p>
+        输入原始家庭视频 <code>O8T6G.mp4</code>（98 帧、8 fps、12.2 秒），执行 <code>--ethnicity-preset chinese --caption-mode vlm --max-windows 2 --keep-bg</code>，一键产出 <code>anon.mp4</code>、<code>compare_demo.mp4</code>、<code>preview_keyframes.jpg</code>、<code>labels.jsonl</code>、<code>qc.json</code>、<code>manifest.json</code>：
+        自动锁定中国女性资产 <code>vh2_024_ch_w_green</code>，98/98 帧全检出（<code>mean_kpt_score=0.860</code>），两窗生成 52.8s / 51.1s，全链路 175.05s，峰值显存 12.37 GB，<strong><code>QC=PASS</code></strong>。早/中/晚三关键帧跨窗人物与橄榄绿衣着高度锁定，手部开红盒与厨房环境完整保留（同时如实记明原片赤脚处受桌面红盒色彩影响存在轻微红袜色溢）。
+      </p>
+
+      <div class="fig-pair">
+        <figure>
+          <img src="../figures/proto_v1_day6_harper_stress.jpg" alt="Day 6B HARPER 6 序列压力测试">
+          <figcaption>图 7-1：HARPER 6 序列压测——机械臂近景无头截断与空镜均稳定承接；底两行直观暴露黑白鱼眼色彩域失配</figcaption>
+        </figure>
+        <figure>
+          <img src="../figures/proto_v1_cli_demo_cn.jpg" alt="Day 6B CLI 中文配权 12.2s 双窗口演示">
+          <figcaption>图 7-2：CLI 中文配权 12.2s 双窗口端到端演示（原片 | 条件 | proto_v1）——跨 2 窗人物与手部交互稳定锁定</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Section 8 -->
+    <section class="card" id="sec-roadmap">
+      <h2><span class="sec-tag amber">收口复盘</span> 诚实局限清单与下一阶段路线图</h2>
+      <div class="road-grid">
+        <div class="road-item p0">
+          <h4>P0 · 可商用数据 + Self-Reference 跨帧自监督重训 LoRA</h4>
+          <p>
+            <strong>彻底根治两大遗留硬伤</strong>：① 替换 Charades 非商用许可；② 训练时输入同视频另一帧抠出并做几何/颜色扰动的人像作 <code>reference_images</code> + 灰底骨架 → 重建目标帧，从损失函数上杜绝“盲猜原人”标签泄漏，同时缩小 From-Scratch 下的 Sim2Real 姿态差距（0.105 vs 0.201）。
+          </p>
+        </div>
+        <div class="road-item p1">
+          <h4>P1 · 资产库精修扩容（200+ 清洁全身资产）</h4>
+          <p>
+            基于本次教训：① 压低或移除连帽卫衣占比（防侧脸兜帽遮脸如 <code>8MQH6</code>）；② 保留“几何扫描 + 人工网格终审 <code>anatomy_denylist.json</code>”而不迷信 8B VLM；③ 将 <code>body_build</code> 的 <code>medium</code> 档收紧为不再回退抽 <code>slim</code>，并尝试基于关键点 <code>shoulder_w / torso_h</code> 替代纯框高宽比估算体型。
+          </p>
+        </div>
+        <div class="road-item p1">
+          <h4>P2 · 单色/红外/黑白鱼眼相机自适应色域后匹配</h4>
+          <p>
+            针对 HARPER 机身黑白鱼眼暴露的“黑白底塞入彩色人”失配，在 CLI 后处理中检测输入帧色彩饱和度均值：若低于阈值（单色/红外相机），自动将生成人体区域转换至匹配输入通道的灰度与对比度分布。
+          </p>
+        </div>
+        <div class="road-item p1">
+          <h4>P3 · 严守范式边界与更强攻击者评测</h4>
+          <p>
+            保留骨架与原背景时 <code>dino_fg</code> 同源 AUC 为 0.987，对外永远只主张“切断外观身份关联”，不宣称屏蔽步态/体型/场景。后续可补跑换装再识别（CC-ReID）与步态攻击者评测，为外观替换范式标清更精确的安全边界。
+          </p>
+        </div>
+      </div>
+
+      <h3>交付资产与代码索引（供随时复查）</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>类别</th>
+              <th>位置 / 标识</th>
+              <th>说明</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>原型代码分支</td>
+              <td><code>$WORKTREE_ROOT/proto_v1</code>（<code>proto_v1 @ 00ec4f8</code>）</td>
+              <td>11 个独立脚本（<code>asset_bank.py</code>、<code>align_bank_captions.py</code>、<code>audit_bank_anatomy.py</code>、<code>day1/3/4/5/6*.py</code>、<code>cli_anonymize.py</code>），不污染 <code>main</code></td>
+            </tr>
+            <tr>
+              <td>原型运行产物</td>
+              <td><code>$RUNS_DIR/proto_v1/</code></td>
+              <td><code>asset_bank_v2/</code>（76 张清洁资产 + <code>anatomy_denylist.json</code>）、<code>day4_pose/</code>（微调+从零 10 模型）、<code>day6_privacy/</code>、<code>day6_harper/</code>、<code>day6_bodybuild_ab/</code>、<code>cli_demo_cn/</code></td>
+            </tr>
+            <tr>
+              <td>决策与实验仓库</td>
+              <td><code>$REPO_ROOT</code>（本仓库）</td>
+              <td><code>STATUS.md</code>、<code>DECISIONS.md</code>、<code>PATHS.md</code>、<code>design/2026-11-23_一周原型冲刺计划.md</code>、<code>experiments/E7_原型冲刺与资产库驱动.md</code>、13 张关键图 <code>figures/proto_v1_*</code></td>
+            </tr>
+            <tr>
+              <td>可播放对比演示视频</td>
+              <td>本地 <code>scratch/proto_v1/</code>（及运行输出目录）</td>
+              <td><code>dual_0O6RK_S5_cut55_u15_pab_demo.mp4</code>（12.2s 双窗锁脸）、<code>compare_demo.mp4</code>（12.2s 中文配权 CLI 三栏对比）</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Lightbox Overlay -->
+<div class="lightbox" id="lightbox" title="点击或按 ESC 关闭">
+  <img id="lb-img" src="" alt="">
+  <div class="lightbox-cap" id="lb-cap"></div>
+</div>
+
+<script>
+  // Lightbox zoom for all figures
+  const lb = document.getElementById('lightbox');
+  const lbImg = document.getElementById('lb-img');
+  const lbCap = document.getElementById('lb-cap');
+  document.querySelectorAll('figure img').forEach(img => {
+    img.addEventListener('click', () => {
+      lbImg.src = img.src;
+      const cap = img.closest('figure')?.querySelector('figcaption')?.textContent || img.alt;
+      lbCap.textContent = cap;
+      lb.classList.add('open');
+    });
+  });
+  lb.addEventListener('click', () => lb.classList.remove('open'));
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') lb.classList.remove('open');
+  });
+
+  // Active TOC highlighting on scroll
+  const sections = Array.from(document.querySelectorAll('header[id], section[id]'));
+  const navLinks = Array.from(document.querySelectorAll('.toc a'));
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(ent => {
+      if (ent.isIntersecting) {
+        navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + ent.target.id));
+      }
+    });
+  }, { rootMargin: '-15% 0px -70% 0px' });
+  sections.forEach(s => io.observe(s));
+</script>
+</body>
+</html>
