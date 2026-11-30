@@ -510,7 +510,7 @@
 
       <div class="box" style="margin-top:14px;">
         <p style="margin:0;">
-          <strong>评测边界说明</strong>：① 本方案主张切断面部与全身视觉外观的跨视频身份关联，不主张绝对不可识别——为保留动作结构而保留的步态运动学特征仍有约 <code>0.60–0.61</code> 的跨段关联下界；② 核心双下游与基线 60 段数据基于 14B 主力版（<code>V2_14B</code>）完成，多人分轨与 Fail-Closed 加固版（<code>V2_14B_P0</code>）亦已完成全量 180 段与 HARPER 6 序列验证（<strong>0.00% 漏检原脸透传</strong>）并划定零训练顺序双 pass 仅适用于空间分离多人/镜面的边界；③ 训练使用 913 段 Pexels-45k 室内视频，与 Charades 家庭测试集及 HARPER 机器人测试集零重叠。
+          <strong>评测边界说明</strong>：① 本方案主张切断面部与全身视觉外观的跨视频身份关联，不主张绝对不可识别——为保留动作结构而保留的步态运动学特征仍有约 <code>0.60–0.61</code> 的跨段关联下界；② 核心双下游与基线 60 段数据基于 14B 主力基线版完成，多人分轨与 Fail-Closed 加固版亦已完成全量 180 段与 HARPER 6 序列验证（<strong>0.00% 漏检原脸透传</strong>）并划定零训练顺序双 pass 仅适用于空间分离多人/镜面的边界；③ 训练使用 913 段 Pexels-45k 室内视频，与 Charades 家庭测试集及 HARPER 机器人测试集零重叠。
         </p>
       </div>
     </div>
@@ -693,7 +693,7 @@
         <h4>3. 为什么存在体型差异时，不直接采用“男换男、女换女”？</h4>
         <div class="grid-2" style="gap:16px; margin-top:4px;">
           <p style="margin:0;"><strong>隐私权衡（家庭场景约束）</strong>：家庭成员通常仅 2–4 人，性别是强准标识符。若同性别替换，会直接缩小跨视频身份排查空间（早期无控模型 60 段基线原片性别一致率达 <code>62.9%</code>；桶内随机后压降至 <code>44.0%</code>，接近 50% 随机水平）。</p>
-          <p style="margin:0;"><strong>分性别实验定位真实病因</strong>：30 段拆分统计表明，<strong>女换男姿态几乎无损（<code>+0.005</code>）</strong>，仅<strong>男换女全员下降（<code>−0.104</code>）</strong>——根因是宽大粗轮廓强行匹配纤瘦资产产生几何错位（体型匹配后壮硕男姿态回升 <code>+0.186</code>）。因此默认按肩宽/躯干比匹配体型桶、桶内性别 50/50 随机；仅大规模跨户内部训练时提供显式同性别选项。</p>
+          <p style="margin:0;"><strong>分性别实验定位根因</strong>：30 段拆分统计表明，<strong>女换男姿态几乎无损（<code>+0.005</code>）</strong>，仅<strong>男换女全部样本均下降（<code>−0.104</code>）</strong>——根因是宽大粗轮廓直接匹配纤瘦资产产生几何错位（体型匹配后壮硕男姿态回升 <code>+0.186</code>）。因此默认按肩宽/躯干比匹配体型桶、桶内性别 50/50 随机；仅大规模跨户内部训练时提供显式同性别选项。</p>
         </div>
         <p class="footnote" style="margin-top:6px; margin-bottom:0;">补充发现：30 段离线文本消融显示，将无外貌动作描述换为通用占位句或纯固定模板会使姿态精度下降 <code>5.0 / 9.7</code> 个百分点，因此 CLI 集成 <code>Qwen3-VL-8B</code> 自动生成无外貌动作描述。</p>
       </div>
@@ -820,7 +820,7 @@
           </div>
           <div class="box ok">
             <h4>局限 3 · 多人干扰与实证适用边界</h4>
-            <p>60 段基线最差 5 例中有 4 例为双人/镜面。全量 180 段与 HARPER 6 序列验证已达成 <strong>0.00% 漏检原脸透传</strong>并治愈原全部 5 个重灾区；同时实证零训练顺序双 pass 仅适用于空间分离多人/镜面，紧密交互重叠双人须转 <code>P0-1b</code> 多参考图联合微调。</p>
+            <p>60 段基线最差 5 例中有 4 例为双人/镜面。全量 180 段与 HARPER 6 序列验证已达成 <strong>0.00% 漏检原脸透传</strong>并修复原基线姿态最差的 5 个非重叠片段（空间分离双人/镜面与极端弯腰/背影）；同时实证零训练顺序双 pass 仅适用于空间分离多人/镜面，紧密交互重叠双人须通过多参考图联合微调解决。</p>
           </div>
           <div class="box">
             <h4>长视频跨窗细节说明</h4>
@@ -873,12 +873,12 @@
                   <tr><td>去背景全身跨段 AUC ↓</td><td class="num">0.616</td><td class="num c-green">0.534</td><td>较旧版降 0.083（p=0.0004）</td></tr>
                   <tr><td>去背景同源 AUC ↓</td><td class="num">0.814</td><td class="num c-blue">0.797</td><td>优于旧版；残余来自背景与同步动作</td></tr>
                   <tr><td>人体检测 det_AP ↑</td><td class="num">0.888</td><td class="num c-green">0.892</td><td>保持并略高于旧版</td></tr>
-                  <tr><td>人体姿态 pose_AP ↑</td><td class="num">0.632</td><td class="num">0.623</td><td>42/60 胜出或打平；差例主因双人片段*</td></tr>
+                  <tr><td>人体姿态 pose_AP ↑</td><td class="num">0.632</td><td class="num">0.623</td><td>42/60 胜出或持平；差例主因双人片段*</td></tr>
                   <tr><td>视觉分布距离 kd ↓</td><td class="num">0.265</td><td class="num">0.733</td><td>强换装与暗光光照差异，非画质模糊</td></tr>
                 </tbody>
               </table>
             </div>
-            <p class="footnote" style="margin:4px 0 0;">*加固版 <code>V2_14B_P0</code> 已完成 180 段与 HARPER 6/6 全量验证（<strong>0.00% 漏检原脸透传</strong>，步态 <code>DeepGaitV2_GREW</code> 降至 <code>0.577</code>），治愈原 5/5 空间分离重灾区，并确认紧密重叠多人须转 <code>P0-1b</code> 联合微调。</p>
+            <p class="footnote" style="margin:4px 0 0;">*多人分轨与 Fail-Closed 加固版已完成 180 段与 HARPER 6/6 全量验证（<strong>0.00% 漏检原脸透传</strong>，步态 <code>DeepGaitV2_GREW</code> 降至 <code>0.577</code>），修复原基线姿态最差的 5/5 非重叠片段，并确认紧密重叠多人须通过多参考图联合微调解决。</p>
           </div>
 
           <div class="box ok">
@@ -977,7 +977,7 @@
         </div>
         <div class="box hl">
           <h4>4. 评测套件与运维手册</h4>
-          <p>60 段隐私门禁、9 个预训练重识别模型评测、人群属性审计脚本，以及完整决策记录与服务器交接指南（路径与命令见附录 A）。</p>
+          <p>60 段隐私基准评测、9 个预训练重识别模型评测、人群属性审计脚本，以及完整决策记录与服务器交接指南（路径与命令见附录 A）。</p>
         </div>
       </div>
 
@@ -1016,7 +1016,7 @@
             <table>
               <thead><tr><th>交付项</th><th>推荐挂载路径（环境变量约定）</th><th>说明</th></tr></thead>
               <tbody>
-                <tr><td><strong>核心源码（已落地）</strong></td><td>本仓库 <code>src/</code>（全环境变量路径解耦）</td><td>含统一 14B 引擎、多人分轨与兜底、<code>cli_anonymize.py</code>、训练与 9 模型 W5 / Qwen3-VL 评测套件</td></tr>
+                <tr><td><strong>核心源码（已落地）</strong></td><td>本仓库 <code>src/</code>（全环境变量路径解耦）</td><td>含统一 14B 引擎、多人分轨与兜底、<code>cli_anonymize.py</code>、训练与 9 模型预训练重识别 / Qwen3-VL 人群审计评测套件</td></tr>
                 <tr><td><strong>Python 环境</strong></td><td>Python 3.10 + <code>src/requirements.txt</code>（或复用同机只读共享环境）</td><td>先装 PyTorch 2.7.1+cu126 与 <code>SageAttention 2.2.0 (sm_89)</code>，再装其余依赖</td></tr>
                 <tr><td><strong>14B / 1.3B LoRA</strong></td><td><code>$PIPELINE_SHARED/weights/lora/{wan21_vace_14b_lora.pt, wan21_vace_13b_lora.pt}</code></td><td>基于 913 段 Pexels-45k 共享缓存跨帧自监督训练</td></tr>
                 <tr><td><strong>底座与评测权重</strong></td><td><code>$PIPELINE_SHARED/weights/{wan2.1-vace-14b-lightx2v-gguf, wan2.1-vace-1.3b, dwpose/, qwen3-vl-8b-instruct, w5_attackers/}</code></td><td><code>14b-lightx2v-gguf</code> 含 Diffusers FP8 权重（共享 <code>1.3b</code> 的 VAE/UMT5）</td></tr>
@@ -1048,8 +1048,8 @@ CUDA_VISIBLE_DEVICES=0 python src/cli_anonymize.py \
         <div class="acc-body">
           <ul>
             <li><strong>14B 混合精度训练</strong>：2×RTX 4090 DDP，40 层冻结主干转 NF4 4-bit double-quant，8 层 VACE 条件块保留原生 FP8 + LoRA（rank=32，3,067 万参数），配合 <code>save_on_cpu</code> 与 token 上限 88,000，25→49 帧课程学习 1,000 步（600+400），仅需 <code>24.8 s/步</code>（共 6.9 小时，峰值 <code>21.05 GiB</code>，Loss <code>0.2621 → 0.0560</code>）。</li>
-            <li><strong>1.3B 轻量训练</strong>：单卡 RTX 4090 bf16，15 层 VACE 条件块挂 LoRA（rank=32，2,187 万参数），25→49 帧课程学习 3,000 步，<code>11.0 s/步</code>（共 9.2 小时，峰值 <code>9.69 GiB</code>，Loss <code>0.0798 → 0.0571</code>）；3 段验证（v2 库 3,000 步 18 步推理）Pose <code>0.699</code>、ArcFace <code>0.042</code>。</li>
-            <li><strong>严禁合并转 FP8</strong>：14B 单元素 LoRA 增量（<code>~7e-5</code>）远小于 FP8 量化步长（<code>~2.5e-3</code>），合并后重转 FP8 会导致 100% 增量舍入抹零（余弦 <code>0.0029</code>）；必须先对冻结基座启 FP8 再旁路挂载 <code>bf16 LoRA</code>（+30 MB 显存，100% 无损）。</li>
+            <li><strong>1.3B 轻量训练</strong>：单卡 RTX 4090 bf16，15 层 VACE 条件块挂 LoRA（rank=32，2,187 万参数），25→49 帧课程学习 3,000 步，<code>11.0 s/步</code>（共 9.2 小时，峰值 <code>9.69 GiB</code>，Loss <code>0.0798 → 0.0571</code>）；3 段验证（早期 76 人参考图库，3,000 步、18 步推理）Pose <code>0.699</code>、ArcFace <code>0.042</code>。</li>
+            <li><strong>严禁合并转 FP8</strong>：14B 单元素 LoRA 增量（<code>~7e-5</code>）远小于 FP8 量化步长（<code>~2.5e-3</code>），合并后重转 FP8 会导致近 100% 增量因量化舍入丢失（余弦 <code>0.0029</code>）；必须先对冻结基座启 FP8 再旁路挂载 <code>bf16 LoRA</code>（+30 MB 显存，100% 无损）。</li>
             <li><strong>工程阈值</strong>：480p 总像素面积封顶（<code>≤ 480×832</code>）+ VAE <code>tiling/slicing</code>（稳态 <code>21.16–21.24 GiB</code>）；ByteTrack <code>conf=0.10</code> 分离主轨迹（<code>≥0.35</code>）与疑似框；未覆盖疑似人形外扩 15%、SCRFD 原片人脸外扩 35% 施以 8× 像素化 + 高斯模糊（<code>ksize≥31</code>）；ArcFace 1:1 阈值 <code>0.278</code>（原片 1% 误通标定）；背景饱和度 <code>bg_sat &lt; 10</code> 触发黑白鱼眼灰度匹配；导出 <code>H.264 (yuv420p)</code> 静音视频（<code>audio_policy=stripped_silent</code>）。</li>
           </ul>
         </div>
