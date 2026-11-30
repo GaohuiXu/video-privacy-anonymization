@@ -6,9 +6,9 @@
 - 外观注入配方：注入上衣颜色 vs Qwen 标注的上衣颜色，段一致率；随机水平 1/11 = 0.0909。
 - 人工核验：bench/annot_color/labels.csv 填好后算 Qwen 颜色一致率（阈值 0.8）；没填就标 pending。
 
-用法（在 code/pipeline_v0 下）：
-  CUDA_VISIBLE_DEVICES=1 OMP_NUM_THREADS=8 python -m gate.audit_population \
-      --config gate/configs/audit_dry_run_old30.json --out .../bench/w1/gate/out/audit_dry_run
+用法（先 source src/setup_env.sh 或设 PYTHONPATH=src）：
+  CUDA_VISIBLE_DEVICES=1 OMP_NUM_THREADS=8 PYTHONPATH=src python -m eval.gate.audit_population \
+      --config <audit_config.json> --out $RUNS_DIR/bench/w1/gate/out/audit_run
 """
 import argparse
 import hashlib

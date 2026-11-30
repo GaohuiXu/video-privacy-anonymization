@@ -9,8 +9,8 @@
 阈值：max(strict, relaxed) ≥ 0.8 才采用颜色标注；两个都不到 0.8 就写“不采用”。
 
 labels.csv 还没填时：不加载模型，直接写 status=pending 并退出 0。
-用法：
-  python -m gate.color_check --out .../bench/w1/gate/out/color_check [--device cpu]
+用法（先 source src/setup_env.sh 或设 PYTHONPATH=src）：
+  PYTHONPATH=src python -m eval.gate.color_check --out $RUNS_DIR/bench/w1/gate/out/color_check [--device cpu]
 """
 import argparse
 import csv

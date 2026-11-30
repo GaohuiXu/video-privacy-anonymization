@@ -367,20 +367,30 @@ def load_asset_bank_targets(manifest_path: str) -> dict:
 # ---------- Run discovery & cluster bootstrap ----------
 
 def resolve_target_runs(target_root: str, run_prefix: str, seeds: list[int]) -> list[dict]:
+    prefixes = [run_prefix]
+    if run_prefix == "flagship_14b":
+        prefixes.append("v2_14b")
     specs = []
     for s in seeds:
-        old_d = os.path.join(target_root, f"{run_prefix}_s{s}_old30")
-        new_d = os.path.join(target_root, f"{run_prefix}_s{s}_new30")
-        full_d = os.path.join(target_root, f"{run_prefix}_s{s}")
-        if os.path.isdir(old_d) and os.path.isdir(new_d):
-            specs.append({"seed": s, "name": f"s{s}", "old": old_d, "new": new_d})
-        elif os.path.isdir(full_d):
-            specs.append({"seed": s, "name": f"s{s}", "old": full_d, "new": full_d})
-        else:
+        found = None
+        checked = []
+        for pref in prefixes:
+            old_d = os.path.join(target_root, f"{pref}_s{s}_old30")
+            new_d = os.path.join(target_root, f"{pref}_s{s}_new30")
+            full_d = os.path.join(target_root, f"{pref}_s{s}")
+            checked.append(f"{old_d}+{new_d} / {full_d}")
+            if os.path.isdir(old_d) and os.path.isdir(new_d):
+                found = {"seed": s, "name": f"s{s}", "old": old_d, "new": new_d}
+                break
+            if os.path.isdir(full_d):
+                found = {"seed": s, "name": f"s{s}", "old": full_d, "new": full_d}
+                break
+        if found is None:
             raise FileNotFoundError(
                 f"Cannot find run dirs for seed={s} under {target_root} "
-                f"(checked {old_d}+{new_d} and {full_d})"
+                f"(checked {'; '.join(checked)})"
             )
+        specs.append(found)
     return specs
 
 
@@ -811,9 +821,9 @@ def format_markdown(summary: dict) -> str:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--target-name", default="V2_14B")
+    ap.add_argument("--target-name", default="Flagship_14B")
     ap.add_argument("--target-root", default=os.path.join(RUNS, "gate60_eval"))
-    ap.add_argument("--run-prefix", default="v2_14b")
+    ap.add_argument("--run-prefix", default="flagship_14b")
     ap.add_argument("--seeds", default="0,1000,2000")
     ap.add_argument("--out", default=os.path.join(RUNS, "qwen_audit60"))
     ap.add_argument("--orig-cache", default=os.path.join(RUNS, "qwen_audit60", "orig_qwen_cache.json"))

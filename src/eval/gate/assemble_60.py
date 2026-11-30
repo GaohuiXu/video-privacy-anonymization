@@ -7,8 +7,8 @@
   4. 所有标注的 image_id 都能在图里找到；所有目标标注的 id 唯一。
   5. 每一段都有且只有 49 张图；每个人恰好 3 段。
 
-用法（在 code/pipeline_v0 下）：
-  python -m gate.assemble_60 \
+用法（先 source src/setup_env.sh 或设 PYTHONPATH=src）：
+  PYTHONPATH=src python -m eval.gate.assemble_60 \
     --old-subset $RUNS_DIR/subsets/charades_e2r.json \
     --new-subset $RUNS_DIR/bench/w1_prep/subset_30_59.json \
     --out $RUNS_DIR/bench/w1/gate/out/subset_60.json \

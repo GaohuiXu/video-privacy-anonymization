@@ -14,11 +14,11 @@ E4-test 只提 real。
 
 CPU 预处理（解码 + 生成版本 + 缩放）用线程池流水，GPU 只做前向。
 
-输出：runs/pipeline_v0/E4/features/{split}_{version}_{rep}.npz（feats, clip, subject, t0, window）
+输出：$RUNS_DIR/E4/features/{split}_{version}_{rep}.npz（feats, clip, subject, t0, window）
 
 用法（服务器，一张卡一个进程）：
-  CUDA_VISIBLE_DEVICES=1 python -u features_e4.py --split train --workers 10
-  CUDA_VISIBLE_DEVICES=2 python -u features_e4.py --split test  --workers 10
+  CUDA_VISIBLE_DEVICES=1 python -u src/eval/features_vjepa.py --split train --workers 10
+  CUDA_VISIBLE_DEVICES=2 python -u src/eval/features_vjepa.py --split test  --workers 10
 """
 import argparse
 import json

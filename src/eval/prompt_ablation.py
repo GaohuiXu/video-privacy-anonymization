@@ -1,11 +1,11 @@
 """P0-5a: Prompt Ablation on old30 (seed_off=0) comparing:
-  - arm0_noapp        (reference at stage3b_gate60/v2_14b_s0_old30, per-clip captions_noapp + asset_desc)
+  - arm0_noapp        (reference at $RUNS_DIR/gate60_eval/flagship_14b_s0_old30, per-clip captions_noapp + asset_desc)
   - arm1_generic_desc (fixed generic indoor prompt + asset_desc)
   - arm2_template_only (ONLY 2 prompts total: front vs back template, NO asset_desc)
 
 Outputs frames to:
   $RUNS_DIR/prompt_ablation/<arm>/images/<arm>/<file_name>
-Evaluates via pipeline env predict.py + w2_metrics.py, plus target-crop reference-asset OSNet fidelity,
+Evaluates via pipeline env predict.py + score_run_metrics.py, plus target-crop reference-asset OSNet fidelity,
 foreground Laplacian sharpness, and old30 privacy/face metrics, writing ablation_summary.json.
 """
 import argparse
@@ -17,6 +17,7 @@ import sys
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from typing import Optional
 
 import cv2
 import numpy as np
@@ -31,8 +32,9 @@ from pipeline.engine_14b import (
 )
 from pipeline.wholebody_pose import condition_wholebody_no_face
 
-ARM0_RUN = "v2_14b_s0_old30"
-ARM0_DIR = os.path.join(RUNS, "gate60_eval", ARM0_RUN)
+DEFAULT_ARM0_RUN = "flagship_14b_s0_old30"
+LEGACY_ARM0_RUN = "v2_14b_s0_old30"
+GATE60_ROOT = os.path.join(RUNS, "gate60_eval")
 OUT_ROOT = os.path.join(RUNS, "prompt_ablation")
 DW_OLD = os.path.join(RUNS, "dwpose_cache")
 E2R_RAW_IMAGES = f"{RUNS}/E2R/images/e2r_raw"
@@ -41,6 +43,16 @@ E2R_RAW_PREDS = f"{RUNS}/E2R/preds/e2r_raw"
 PIPELINE_PY = os.environ.get("EVAL_PYTHON", sys.executable)
 W2_CODE = os.path.dirname(os.path.abspath(__file__))
 GATE_PARENT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def resolve_arm0(arm0_run: Optional[str] = None):
+    if arm0_run:
+        return arm0_run, os.path.join(GATE60_ROOT, arm0_run)
+    for cand in (DEFAULT_ARM0_RUN, LEGACY_ARM0_RUN):
+        cdir = os.path.join(GATE60_ROOT, cand)
+        if os.path.isdir(cdir):
+            return cand, cdir
+    return DEFAULT_ARM0_RUN, os.path.join(GATE60_ROOT, DEFAULT_ARM0_RUN)
 
 ARM1_PREFIX = "A person performing daily indoor activities in a room. "
 ARM2_TEMPLATE = "A candid home video of a person performing daily indoor activities in natural lighting."
@@ -53,7 +65,7 @@ def load_dwpose_old30(cid: str):
     return kps, scs
 
 
-def build_jobs(bank: AssetBank):
+def build_jobs(bank: AssetBank, arm0_dir: str):
     sub = load_json(SUBSET_E2R)
     im_by_clip = defaultdict(list)
     for im in sub["images"]:
@@ -63,7 +75,7 @@ def build_jobs(bank: AssetBank):
     for c in sub["clips"]:
         cid, ci = c["clip"], int(c["index"])
         ims = sorted(im_by_clip[ci], key=lambda x: x["t"])
-        meta_path = os.path.join(ARM0_DIR, "clip_meta", f"{cid}.json")
+        meta_path = os.path.join(arm0_dir, "clip_meta", f"{cid}.json")
         meta = load_json(meta_path)
         assert int(meta["ci"]) == ci, f"ci mismatch for {cid}: {meta['ci']} vs {ci}"
         assert int(meta["seed_off"]) == 0, f"seed_off mismatch for {cid}: {meta['seed_off']}"
@@ -253,7 +265,7 @@ def run_arm_eval(arm_name: str):
         "--out", arm_dir,
         "--subset", SUBSET_E2R,
     ]
-    print(f"[P0-5a {arm_name}] Running w2_metrics.py...", flush=True)
+    print(f"[P0-5a {arm_name}] Running score_run_metrics.py...", flush=True)
     with open(os.path.join(arm_dir, "metrics.log"), "w", encoding="utf-8") as lf:
         subprocess.run(cmd_met, cwd=W2_CODE, stdout=lf, stderr=subprocess.STDOUT, check=True)
 
@@ -397,15 +409,17 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="Only verify manifests, prompts, and paths on CPU")
     ap.add_argument("--summary-only", action="store_true", help="Recompute ablation_summary.json from completed runs")
     ap.add_argument("--arms", default="arm1_generic_desc,arm2_template_only")
+    ap.add_argument("--arm0-run", default=None, help="Override reference arm0 run name under $RUNS_DIR/gate60_eval/")
     args = ap.parse_args()
 
     os.makedirs(OUT_ROOT, exist_ok=True)
+    arm0_run, arm0_dir = resolve_arm0(args.arm0_run)
     bank = AssetBank(DEFAULT_BANK_DIR)
-    sub, jobs = build_jobs(bank)
+    sub, jobs = build_jobs(bank, arm0_dir=arm0_dir)
     arms = [a.strip() for a in args.arms.split(",") if a.strip()]
 
     if args.dry_run:
-        print(f"[DRY RUN] Loaded {len(jobs)} jobs from {SUBSET_E2R}, ref={ARM0_DIR}")
+        print(f"[DRY RUN] Loaded {len(jobs)} jobs from {SUBSET_E2R}, ref={arm0_dir}")
         print(f"  Sample clip 0: {jobs[0]['clip']} ci={jobs[0]['ci']} seed={jobs[0]['seed']} "
               f"asset={jobs[0]['asset_id']} is_back={jobs[0]['is_back']}")
         print(f"  arm1 prompt[0]: {jobs[0]['arm1_prompt']}")
@@ -425,7 +439,7 @@ def main():
     clip_asset_map = {j["ci"]: j["asset_id"] for j in jobs}
 
     arm_specs = [
-        ("arm0_noapp", ARM0_RUN, ARM0_DIR),
+        ("arm0_noapp", arm0_run, arm0_dir),
         ("arm1_generic_desc", "arm1_generic_desc", os.path.join(OUT_ROOT, "arm1_generic_desc")),
         ("arm2_template_only", "arm2_template_only", os.path.join(OUT_ROOT, "arm2_template_only")),
     ]

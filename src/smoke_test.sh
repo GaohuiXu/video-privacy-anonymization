@@ -11,9 +11,10 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INPUT_VIDEO="${1:?Usage: bash src/smoke_test.sh <input.mp4> [out_dir]}"
-OUT_DIR="${2:-${TMPDIR:-/tmp}/privacy_smoke_out}"
 
 source "$SCRIPT_DIR/setup_env.sh"
+
+OUT_DIR="${2:-$TMPDIR/privacy_smoke_out}"
 
 echo "=== [Smoke Test] Running 1-window GPU CLI anonymization ==="
 python -u "$SCRIPT_DIR/cli_anonymize.py" \

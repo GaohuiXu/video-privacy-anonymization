@@ -155,9 +155,26 @@ def _std_run_spec(tag: str, run_dir: str) -> dict:
     )
 
 
+def _resolve_gate60_run(root_dir: str, seed: int, split: str) -> dict:
+    for pref in ("flagship_14b", "v2_14b"):
+        cand = os.path.join(root_dir, f"{pref}_s{seed}_{split}")
+        if os.path.isdir(cand):
+            return _std_run_spec(f"{pref}_s{seed}_{split}", cand)
+    default_dir = os.path.join(root_dir, f"flagship_14b_s{seed}_{split}")
+    return _std_run_spec(f"flagship_14b_s{seed}_{split}", default_dir)
+
+
 def builtin_recipes() -> dict:
     w2 = f"{RUNS}/bench/w2"
     v2 = os.path.join(RUNS, "gate60_eval")
+    flagship_runs = [
+        (
+            seed,
+            _resolve_gate60_run(v2, seed, "old30"),
+            _resolve_gate60_run(v2, seed, "new30"),
+        )
+        for seed in (0, 1000, 2000)
+    ]
     return {
         "Orig": {
             "is_orig": True,
@@ -227,14 +244,11 @@ def builtin_recipes() -> dict:
         },
         "V2_14B": {
             "is_orig": False,
-            "runs": [
-                (
-                    seed,
-                    _std_run_spec(f"v2_14b_s{seed}_old30", f"{v2}/v2_14b_s{seed}_old30"),
-                    _std_run_spec(f"v2_14b_s{seed}_new30", f"{v2}/v2_14b_s{seed}_new30"),
-                )
-                for seed in (0, 1000, 2000)
-            ],
+            "runs": flagship_runs,
+        },
+        "Flagship_14B": {
+            "is_orig": False,
+            "runs": flagship_runs,
         },
     }
 
@@ -250,7 +264,7 @@ def resolve_extra_recipe(spec_str: str) -> tuple[str, dict]:
     if "=" not in spec_str:
         raise ValueError(f"--extra-recipe must be name=root_pattern, got: {spec_str!r}")
     name, pattern = spec_str.split("=", 1)
-    name, pattern = name.strip(), pattern.strip()
+    name, pattern = name.strip(), os.path.expandvars(pattern.strip())
     runs = []
     for idx, seed in enumerate((0, 1000, 2000)):
         pair = []
@@ -261,6 +275,7 @@ def resolve_extra_recipe(spec_str: str) -> tuple[str, dict]:
                 d = pattern.format(seed=seed, s=idx) + f"_{split}"
             elif os.path.isdir(pattern):
                 cands = [
+                    os.path.join(pattern, f"flagship_14b_s{seed}_{split}"),
                     os.path.join(pattern, f"v2_14b_s{seed}_{split}"),
                     os.path.join(pattern, f"s{seed}_{split}"),
                 ]
@@ -1236,9 +1251,18 @@ def run_cpu_test():
     clips, subjs, _ = build_sub60()
     orig = builtin_recipes()["Orig"]["runs"][0]
 
-    # Test resolve_extra_recipe parsing
-    _, extra_parsed = resolve_extra_recipe("V2_14B_TEST=$RUNS_DIR/proto_v2/stage3b_gate60/v2_14b_s{seed}_{split}")
-    assert os.path.isdir(extra_parsed["runs"][0][1]["img_dir"]), "resolve_extra_recipe check failed"
+    # Test resolve_extra_recipe parsing (env-var expansion + {seed}/{split} templating)
+    os.environ["_W5_CPU_TEST_ROOT"] = RUNS
+    try:
+        _, extra_parsed = resolve_extra_recipe(
+            "FLAGSHIP_TEST=$_W5_CPU_TEST_ROOT/gate60_eval/flagship_14b_s{seed}_{split}"
+        )
+    finally:
+        os.environ.pop("_W5_CPU_TEST_ROOT", None)
+    expected_old0 = os.path.join(RUNS, "gate60_eval", "flagship_14b_s0_old30")
+    assert extra_parsed["runs"][0][1]["img_dir"] == expected_old0, (
+        f"resolve_extra_recipe check failed: {extra_parsed['runs'][0][1]['img_dir']} != {expected_old0}"
+    )
 
     # Load real Orig clip 0 frame 0 and real Orig clip keypoints
     c0 = clips[0]
@@ -1636,7 +1660,7 @@ def main():
     ap = argparse.ArgumentParser(description="P0-3b Formal W5 Pretrained Attacker Suite")
     ap.add_argument("--out", default=DEFAULT_OUT)
     ap.add_argument("--tag", default="")
-    ap.add_argument("--recipes", default="Orig,R0,R3,V2_14B")
+    ap.add_argument("--recipes", default="Orig,R0,R3,Flagship_14B")
     ap.add_argument("--extra-recipe", action="append", default=[], help="name=root_pattern")
     ap.add_argument("--attackers", default="all")
     ap.add_argument("--sanity-orig", action="store_true", help="Run ONLY Orig 60 clips and check AUC > 0.60")

@@ -13,8 +13,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 GPU_ID=""
-GATE_ROOT="${RUNS_DIR:-$PWD/runs}/gate60_eval"
+GATE_ROOT=""
 N_BOOT=10000
+RUN_PREFIX="flagship_14b"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -30,6 +31,10 @@ while [[ $# -gt 0 ]]; do
       N_BOOT="$2"
       shift 2
       ;;
+    --run-prefix)
+      RUN_PREFIX="$2"
+      shift 2
+      ;;
     *)
       echo "Unknown arg: $1" >&2
       exit 1
@@ -38,11 +43,13 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [ -z "$GPU_ID" ]; then
-  echo "Usage: $0 --gpu <id> [--out-root <dir>] [--n-boot 10000]" >&2
+  echo "Usage: $0 --gpu <id> [--out-root <dir>] [--n-boot 10000] [--run-prefix flagship_14b]" >&2
   exit 1
 fi
 
 source "$SRC_ROOT/setup_env.sh"
+
+GATE_ROOT="${GATE_ROOT:-$RUNS_DIR/gate60_eval}"
 
 PY="${EVAL_PYTHON:-python}"
 SUB_OLD="${SUB_OLD:-$RUNS_DIR/subsets/charades_e2r.json}"
@@ -60,23 +67,30 @@ run_one() {
     echo "[SKIP] $run already predicted & metered"
     return 0
   fi
+  if [ ! -d "$rdir/images/$run" ]; then
+    echo "[ERROR] Missing generated images dir: $rdir/images/$run (run src/eval/eval_gate60.py first)" >&2
+    return 1
+  fi
   local sub="$SUB_OLD"
   local raw_img_src="$OLD_RAW_IMAGES"
-  local extra=""
+  local -a extra=()
   if [ "$kind" = "new30" ]; then
     sub="$SUB_NEW"
     raw_img_src="$NEW_RAW_IMAGES"
-    extra="--raw-preds-root $NEW_RAW_ROOT"
+    extra=(--raw-preds-root "$NEW_RAW_ROOT")
   fi
   mkdir -p "$rdir/preds"
   local raw_link="$rdir/images/e2r_raw"
   local created_link=0
+  if [ -L "$raw_link" ] && [ ! -e "$raw_link" ]; then
+    rm -f "$raw_link"
+  fi
   if [ ! -e "$raw_link" ]; then
     ln -s "$raw_img_src" "$raw_link"
     created_link=1
   fi
   echo "[GPU $GPU_ID] predict.py -> $run ($kind)"
-  PYTHONPATH="$SRC_ROOT" CUDA_VISIBLE_DEVICES=$GPU_ID "$PY" -u "$SCRIPT_DIR/predict.py" \
+  PYTHONPATH="$SRC_ROOT${PYTHONPATH:+:$PYTHONPATH}" CUDA_VISIBLE_DEVICES=$GPU_ID "$PY" -u "$SCRIPT_DIR/predict.py" \
     --data charades_e2r --tasks det,pose,face,body,body_in,dino \
     --methods "$run" --subset "$sub" \
     --images-root "$rdir/images" --preds-root "$rdir/preds" \
@@ -89,15 +103,15 @@ run_one() {
   fi
 
   echo "[GPU $GPU_ID] score_run_metrics.py -> $run ($kind)"
-  PYTHONPATH="$SRC_ROOT" "$PY" -u "$SCRIPT_DIR/score_run_metrics.py" \
-    --run "$run" --preds-root "$rdir/preds" --out "$rdir" --subset "$sub" $extra \
+  PYTHONPATH="$SRC_ROOT${PYTHONPATH:+:$PYTHONPATH}" "$PY" -u "$SCRIPT_DIR/score_run_metrics.py" \
+    --run "$run" --preds-root "$rdir/preds" --out "$rdir" --subset "$sub" "${extra[@]}" \
     > "$rdir/metrics.log" 2>&1
   cat "$rdir/metrics.log"
 }
 
 for s in 0 1000 2000; do
-  run_one "flagship_14b_s${s}_old30" "old30"
-  run_one "flagship_14b_s${s}_new30" "new30"
+  run_one "${RUN_PREFIX}_s${s}_old30" "old30"
+  run_one "${RUN_PREFIX}_s${s}_new30" "new30"
 done
 
 CFG="$GATE_ROOT/gate60_config.json"
@@ -121,9 +135,9 @@ cat <<JSON > "$CFG"
       {"seed": 2000, "old": "$RUNS_DIR/bench/w2/e2r_nc_w2_r3_s2", "new": "$RUNS_DIR/bench/w2/e2r_nc_w2_r3_s2_n30"}
     ],
     "Flagship_14B": [
-      {"seed": 0,    "old": "$GATE_ROOT/flagship_14b_s0_old30",    "new": "$GATE_ROOT/flagship_14b_s0_new30"},
-      {"seed": 1000, "old": "$GATE_ROOT/flagship_14b_s1000_old30", "new": "$GATE_ROOT/flagship_14b_s1000_new30"},
-      {"seed": 2000, "old": "$GATE_ROOT/flagship_14b_s2000_old30", "new": "$GATE_ROOT/flagship_14b_s2000_new30"}
+      {"seed": 0,    "old": "$GATE_ROOT/${RUN_PREFIX}_s0_old30",    "new": "$GATE_ROOT/${RUN_PREFIX}_s0_new30"},
+      {"seed": 1000, "old": "$GATE_ROOT/${RUN_PREFIX}_s1000_old30", "new": "$GATE_ROOT/${RUN_PREFIX}_s1000_new30"},
+      {"seed": 2000, "old": "$GATE_ROOT/${RUN_PREFIX}_s2000_old30", "new": "$GATE_ROOT/${RUN_PREFIX}_s2000_new30"}
     ]
   },
   "thresholds": {
@@ -138,17 +152,17 @@ JSON
 echo "=== Running Official 60-Clip 20-Subject ${N_BOOT}-Bootstrap Gate ==="
 OUT_GATE="$GATE_ROOT/gate_out"
 mkdir -p "$OUT_GATE"
-PYTHONPATH="$SRC_ROOT" "$PY" -m eval.gate.run_gate \
+PYTHONPATH="$SRC_ROOT${PYTHONPATH:+:$PYTHONPATH}" "$PY" -m eval.gate.run_gate \
   --config "$CFG" --out "$OUT_GATE" --n-boot "$N_BOOT" \
   2>&1 | tee "$OUT_GATE/gate60.log"
 
 echo "=== Aggregating 180-Clip Privacy Audit Summary ==="
-"$PY" - "$GATE_ROOT" <<'PY'
+"$PY" - "$GATE_ROOT" "$RUN_PREFIX" <<'PY'
 import glob, json, os, sys
 from collections import Counter
 
-gate_root = sys.argv[1]
-meta_paths = sorted(glob.glob(os.path.join(gate_root, "flagship_14b_s*", "clip_meta", "*.json")))
+gate_root, run_prefix = sys.argv[1], sys.argv[2]
+meta_paths = sorted(glob.glob(os.path.join(gate_root, f"{run_prefix}_s*", "clip_meta", "*.json")))
 summary = {
     "n_clip_metas": len(meta_paths),
     "total_orig_faces_detected": 0,

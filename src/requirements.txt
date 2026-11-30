@@ -1,3 +1,8 @@
+# Frozen Python 3.10 production environment snapshot (4x RTX 4090 / CUDA 12.6).
+# Recommended fresh-env install sequence:
+#   1) pip install torch==2.7.1 torchvision==0.22.1 torchaudio==2.7.1 --index-url https://download.pytorch.org/whl/cu126
+#   2) Build & install SageAttention 2.2.0 from source for sm_89 (RTX 4090)
+#   3) Install remaining packages: grep -vE '^(torch|torchvision|torchaudio|sageattention)==' src/requirements.txt | pip install -r /dev/stdin
 accelerate==1.15.0
 annotated-doc==0.0.6
 annotated-types==0.8.0

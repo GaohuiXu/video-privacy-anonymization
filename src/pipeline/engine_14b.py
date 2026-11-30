@@ -163,8 +163,16 @@ class Flagship14BEngine:
                 missing[k] = txt
 
         if missing:
-            tok = AutoTokenizer.from_pretrained(VACE_14B_DIR, subfolder="tokenizer")
-            te = UMT5EncoderModel.from_pretrained(VACE_14B_DIR, subfolder="text_encoder", torch_dtype=torch.bfloat16).to("cuda").eval()
+            te_dir = (
+                VACE_14B_DIR
+                if os.path.isfile(os.path.join(VACE_14B_DIR, "text_encoder", "config.json"))
+                and os.path.isfile(os.path.join(VACE_14B_DIR, "tokenizer", "tokenizer_config.json"))
+                else VACE_13B_DIR
+            )
+            if te_dir != VACE_14B_DIR:
+                print(f"[14B Engine] Using shared UMT5 tokenizer/text_encoder from {te_dir}", flush=True)
+            tok = AutoTokenizer.from_pretrained(te_dir, subfolder="tokenizer")
+            te = UMT5EncoderModel.from_pretrained(te_dir, subfolder="text_encoder", torch_dtype=torch.bfloat16).to("cuda").eval()
             encoded_by_text: Dict[str, torch.Tensor] = {}
             with torch.no_grad():
                 for k, txt in missing.items():
@@ -208,7 +216,12 @@ class Flagship14BEngine:
             VACE_14B_FP8, config=os.path.join(VACE_14B_DIR, "transformer"), torch_dtype=torch.bfloat16
         )
         transformer.enable_layerwise_casting(storage_dtype=torch.float8_e4m3fn, compute_dtype=torch.bfloat16)
-        if self.lora_ckpt and os.path.exists(self.lora_ckpt):
+        if self.lora_ckpt:
+            if not os.path.exists(self.lora_ckpt):
+                raise FileNotFoundError(
+                    f"14B LoRA checkpoint not found: {self.lora_ckpt} "
+                    f"(set LORA_14B_PATH / --lora, or pass --lora '' to intentionally disable LoRA)"
+                )
             ck = torch.load(self.lora_ckpt, map_location="cpu")
             st = ck["lora"]
             rk = int(ck.get("rank") or next(v.shape[0] for k, v in st.items() if k.endswith(".lora_down")))
@@ -221,8 +234,17 @@ class Flagship14BEngine:
             step_v = ck.get("step")
             print(f"[14B Engine] Attached lossless bf16 LoRA ({os.path.basename(self.lora_ckpt)}, step={step_v}, rank={rk})", flush=True)
 
+        pipe_dir = (
+            VACE_14B_DIR
+            if os.path.isfile(os.path.join(VACE_14B_DIR, "model_index.json"))
+            and os.path.isfile(os.path.join(VACE_14B_DIR, "vae", "config.json"))
+            and os.path.isfile(os.path.join(VACE_14B_DIR, "scheduler", "scheduler_config.json"))
+            else VACE_13B_DIR
+        )
+        if pipe_dir != VACE_14B_DIR:
+            print(f"[14B Engine] Using shared VAE/scheduler pipeline root from {pipe_dir}", flush=True)
         pipe = WanVACEPipeline.from_pretrained(
-            VACE_14B_DIR, transformer=transformer, text_encoder=None, tokenizer=None, torch_dtype=torch.bfloat16
+            pipe_dir, transformer=transformer, text_encoder=None, tokenizer=None, torch_dtype=torch.bfloat16
         )
         pipe.vae.to(torch.bfloat16)
         if hasattr(pipe.vae, "enable_tiling"):

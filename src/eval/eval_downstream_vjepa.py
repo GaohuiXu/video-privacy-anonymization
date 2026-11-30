@@ -1,9 +1,9 @@
 """Stage 3B Step 4b: 为旗舰 14B 生成的 1,145 窗 E4-train 匿名视频提取 V-JEPA 2 ViT-L 特征（与 E4a/E4b 100% 同口径）。
 
 直接复用 src/eval/features_vjepa.py 的 preprocess / crop_union / forward / target_union，
-行顺序严格对齐 E4/features/train_real_full.npz，输出至 stage3b_e4_gen/features/train_gen_{full,person}.npz，
-随后直接喂入官方 e4b_probe.py --gen-dir 完成 32 类 + 12 人体动作类 + 1,000 次 bootstrap 95% CI 评测。
-运行环境：~/miniconda3/envs/pipeline (含 V-JEPA 2 transformers 支持)。
+行顺序严格对齐 E4/features/train_real_full.npz，输出至 $RUNS_DIR/downstream_e4_gen/features/train_gen_{full,person}.npz，
+随后直接喂入离线探针脚本 e4b_probe.py --gen-dir 完成 32 类 + 12 人体动作类 + 1,000 次 bootstrap 95% CI 评测。
+运行环境：官方门禁评测环境（conda pipeline / $EVAL_PYTHON，含 V-JEPA 2 transformers 支持）。
 """
 import argparse
 import json

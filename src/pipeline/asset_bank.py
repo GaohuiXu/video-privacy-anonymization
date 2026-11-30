@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import random
+import sys
 import time
 from collections import Counter
 from typing import Optional
@@ -20,6 +21,7 @@ import numpy as np
 import torch
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from pipeline.paths import ASSET_BANK_DIR, QWEN_VL_DIR, SDXL_DIR, YOLO11X_PT
 
 GENDERS = ["woman", "man"]

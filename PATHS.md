@@ -36,12 +36,13 @@
 | **① 源码与元数据** | `src/` 核心源码 + `requirements.txt` + `metadata/asset_bank/*.json` | 本 Git 仓库 `src/` | `< 1 MB` | **必交**，全环境变量解耦 |
 | **② 自研 LoRA 权重** | 14B 主力 `wan21_vace_14b_lora.pt` + 1.3B 轻量 `wan21_vace_13b_lora.pt` | `$PIPELINE_SHARED/weights/lora/` | `202 MB` | **必交**（913 段 Pexels-45k 跨帧自监督训练成果） |
 | **② 参考图库图片** | 150 张清洁站立纯白底人像 + `manifest.json` + `anatomy_denylist.json` | `$PIPELINE_SHARED/asset_bank/` | `207 MB` | **必交**（DWPose 双脚踝质检与人工复核净池） |
-| **③ 推理必用权重** | `wan2.1-vace-14b-lightx2v-gguf`（内含 Diffusers FP8）、`dwpose/dw-ll_ucoco_384.onnx`、`qwen3-vl-8b-instruct`、`yolo11x.pt`、`sam2.1-hiera-small/`、`insightface/`、`osnet/` | `$PIPELINE_SHARED/weights/` | `~35 GB` | 运行 `src/cli_anonymize.py` 全部必需权重 |
-| **③ 备选与评测/扩库权重** | `wan2.1-vace-1.3b`、`vitpose-base-simple/`、`dinov2-base/`、`sdxl-base-1.0/`、`yolo26/`、`w5_attackers/`、`vjepa2-vitl-fpc64-256/` | `$PIPELINE_SHARED/weights/` | `~28 GB` | 用于 1.3B 备选、资产库扩容、60 段门禁、W5 强攻击者与双下游评测 |
+| **③ 推理必用权重** | `wan2.1-vace-14b-lightx2v-gguf`（内含 Diffusers FP8）、`wan2.1-vace-1.3b`（含共享 VAE/UMT5，同时作为 1.3B 备选底座）、`dwpose/dw-ll_ucoco_384.onnx`、`qwen3-vl-8b-instruct`、`yolo11x.pt`、`sam2.1-hiera-small/`、`insightface/`、`osnet/` | `$PIPELINE_SHARED/weights/` | `~53 GB` | 运行 `src/cli_anonymize.py` 全部必需权重（`engine_14b.py` 优先读 `14b` 目录，若其内部缺少有效 `vae`/`text_encoder` 软链则自动回退 `1.3b` 目录） |
+| **③ 评测与扩库权重** | `vitpose-base-simple/`、`dinov2-base/`、`sdxl-base-1.0/`、`yolo26/`、`w5_attackers/`、`vjepa2-vitl-fpc64-256/` | `$PIPELINE_SHARED/weights/` | `~10 GB` | 用于资产库扩容、60 段门禁、W5 强攻击者与双下游评测 |
 | **③ 商用训练数据与缓存** | 913 段共享潜空间缓存（`selfref_latents/`，16 GB）+ `pexels_45k/`（105 GB） | `$PIPELINE_SHARED/training_data/` | `121 GB` | 商用向训练与 `P0-1b` 多人续训 |
 | **③ 离线评测集（非商用）** | `charades/`（15 GB）、`harper/`（24 GB）、`coco/`（20 GB） | `$PIPELINE_SHARED/eval_data/` | `59 GB` | **仅限离线非商用研究评测**，严禁进入商用训练 |
 
-> 其中 `$PIPELINE_SHARED/weights/w5_attackers/` 包含 9 模型强攻击者权重与代码：`OpenGait/`、`opengait_ckpts/`（5 个步态/BigGait 权重）、`solider_base_224/`、`hap_transreid_pretrain_vit_base_patch16_256_128/`、`personvit-reid-msmt17-vit-s/`。
+> - `$PIPELINE_SHARED/weights/w5_attackers/` 包含 9 模型强攻击者权重与代码：`OpenGait/`、`opengait_ckpts/`（5 个步态/BigGait 权重）、`solider_base_224/`、`hap_transreid_pretrain_vit_base_patch16_256_128/`、`personvit-reid-msmt17-vit-s/`。
+> - **离线门禁/下游复现前置说明**：`src/eval/{eval_gate60.py,run_gate60.sh,audit_qwen60.py,eval_w5_attackers.py}` 额外读取 `$RUNS_DIR` 下的预构建基准清单与原片特征（`subsets/charades_e2r.json`、`bench/w1_prep/`、`E2R/`、`bench/w2/`）；`src/eval/eval_downstream_vjepa.py` 负责提取 V-JEPA 2 特征（线性探针 `e4b_probe.py` 与 1,145 窗批量生成脚本属阶段离线基准工具，未纳入主力交付 `src/`）。
 
 ---
 

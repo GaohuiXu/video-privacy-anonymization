@@ -1,8 +1,8 @@
 """W2：单个 run 的固定指标（只出点估计：检测 AP、姿态 AP、KD-DINOv2；**不算 bootstrap、不做通过/不通过判定**）。
 
 用法：
-  python -u w2_metrics.py --run <run 名> --preds-root <run>/preds --out <run> [--subset <清单>]
-                          [--raw-run e2r_raw] [--no-npy]
+  python -u src/eval/score_run_metrics.py --run <run 名> --preds-root <run>/preds --out <run> [--subset <清单>]
+                                          [--raw-run e2r_raw] [--no-npy]
 输入（predict.py --data charades_e2r 的输出）：
   <preds-root>/<run>/{det.json, kpts.json, dino.npz, body_fg.npz, body_in.npz}
   <E2R>/preds/<raw-run>/dino.npz           原视频的 DINOv2 特征（KD 的参照，生产目录读，不复制）

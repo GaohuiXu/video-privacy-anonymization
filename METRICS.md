@@ -53,6 +53,6 @@
   - 在 60 段 × 3 种子上用 `Qwen3-VL-8B`（帧 `[0, 24, 48]` 多数票）核对生成人物与目标 `asset_bank_v3` 元数据的 `gender_presentation / top_color / bottom_color` 一致率；
   - 按原片 `gender_presentation` 与 `skin_tone` 分层计算 3 种子均值 `det_AP / pose_AP / body_fg cross_gen AUC` 的子群极差。
 - **下游真实训练双任务口径**：
-  - **人体检测与 2D 姿态（`YOLO26n-Pose`）**：Charades test 按人严格隔离（34 人训练 / 1,043 窗，4 人验证，17 未见新人测试；外加 COCO val2017 2,693 张人工真值）。同时报 **From-Scratch（45 ep）** 与 **COCO 预训练 Fine-tune（25 ep）**；家庭测试集由独立大模型 `YOLO26x-Pose`（121M）标定以打破循环评测。
+  - **人体检测与 2D 姿态（`YOLO26n-Pose`）**：Charades test 按人严格隔离（E4-train 共 34 人 / 1,145 窗，其中 30 人 / 1,043 窗训练、4 人 / 30 窗验证，17 未见新人测试；外加 COCO val2017 2,693 张人工真值）。同时报 **From-Scratch（45 ep）** 与 **COCO 预训练 Fine-tune（25 ep）**；家庭测试集由独立大模型 `YOLO26x-Pose`（121M）标定以打破循环评测。
   - **室内动作表征（`V-JEPA 2` 冻结探针）**：1,145 窗训练、583 段真实测试，1,000 次配对 bootstrap 报聚焦人体 12 类（主指标）与 32 类 mAP 及相对纯背景（`gen − bg`）与重度模糊（`gen − blur_h`）的配对差。
 

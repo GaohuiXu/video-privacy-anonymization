@@ -1,10 +1,10 @@
 """W1 门禁 v2 主程序：只出数字与区间，不做通过/不通过判定。
 
-用法（在 code/pipeline_v0 下）：
-  python -m gate.run_gate --config gate/configs/dry_run_old30_r0_r1.json \
-      --out $RUNS_DIR/bench/w1/gate/out/dry_run_old30_r0_r1 \
-      --n-boot 5000
-  python -m gate.run_gate --config ... --check-inputs
+用法（先 source src/setup_env.sh 或设 PYTHONPATH=src）：
+  PYTHONPATH=src python -m eval.gate.run_gate --config <gate_config.json> \
+      --out $RUNS_DIR/bench/w1/gate/out/run_name \
+      --n-boot 10000
+  PYTHONPATH=src python -m eval.gate.run_gate --config <gate_config.json> --check-inputs
 """
 import argparse
 import csv

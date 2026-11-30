@@ -1016,32 +1016,29 @@
             <table>
               <thead><tr><th>交付项</th><th>推荐挂载路径（环境变量约定）</th><th>说明</th></tr></thead>
               <tbody>
-                <tr><td><strong>核心源码（方案 A）</strong></td><td>本仓库 <code>src/</code>（待从 <code>release/v2-14b-p0</code> 合入）</td><td>含统一 14B 引擎、多人分轨与兜底、CLI v2、Qwen3-VL 与 9 模型 W5 审计脚本</td></tr>
-                <tr><td><strong>Python 环境</strong></td><td><code>$PIPELINE_SHARED/envs/proto_v2</code>（或按 <code>requirements</code> 复建）</td><td>PyTorch 2.7.1+cu126 + SageAttention 2.2 + bitsandbytes + onnxruntime-gpu</td></tr>
-                <tr><td><strong>14B / 1.3B LoRA</strong></td><td><code>$PIPELINE_SHARED/weights/lora/{v2_14b_step_01000.pt, v2_13b_step_03000.pt}</code></td><td>基于 913 段 Pexels-45k 共享缓存跨帧自监督训练</td></tr>
-                <tr><td><strong>底座与评测权重</strong></td><td><code>$PIPELINE_SHARED/weights/{wan2.1-vace-14b-lightx2v-gguf, wan2.1-vace-1.3b, dwpose/, qwen3-vl-8b-instruct, w5_attackers/}</code></td><td><code>14b-lightx2v-gguf</code> 目录内含 Diffusers FP8 推理权重</td></tr>
-                <tr><td><strong>参考图库 v3</strong></td><td><code>$PIPELINE_SHARED/asset_bank_v3/</code></td><td>150 张纯白底站立全身图 + <code>manifest.json</code> + <code>anatomy_denylist.json</code></td></tr>
+                <tr><td><strong>核心源码（已落地）</strong></td><td>本仓库 <code>src/</code>（全环境变量路径解耦）</td><td>含统一 14B 引擎、多人分轨与兜底、<code>cli_anonymize.py</code>、训练与 9 模型 W5 / Qwen3-VL 评测套件</td></tr>
+                <tr><td><strong>Python 环境</strong></td><td>Python 3.10 + <code>src/requirements.txt</code>（或复用同机只读共享环境）</td><td>先装 PyTorch 2.7.1+cu126 与 <code>SageAttention 2.2.0 (sm_89)</code>，再装其余依赖</td></tr>
+                <tr><td><strong>14B / 1.3B LoRA</strong></td><td><code>$PIPELINE_SHARED/weights/lora/{wan21_vace_14b_lora.pt, wan21_vace_13b_lora.pt}</code></td><td>基于 913 段 Pexels-45k 共享缓存跨帧自监督训练</td></tr>
+                <tr><td><strong>底座与评测权重</strong></td><td><code>$PIPELINE_SHARED/weights/{wan2.1-vace-14b-lightx2v-gguf, wan2.1-vace-1.3b, dwpose/, qwen3-vl-8b-instruct, w5_attackers/}</code></td><td><code>14b-lightx2v-gguf</code> 含 Diffusers FP8 权重（共享 <code>1.3b</code> 的 VAE/UMT5）</td></tr>
+                <tr><td><strong>参考图库（150 净池）</strong></td><td><code>$PIPELINE_SHARED/asset_bank/</code></td><td>150 张纯白底站立全身图 + <code>manifest.json</code> + <code>anatomy_denylist.json</code></td></tr>
               </tbody>
             </table>
           </div>
           <div class="code-block" id="cliCodeBlock">
             <button class="copy-btn" onclick="copyCli()">复制命令</button>
-# 将缓存环境变量导出至大容量数据盘（避免写满系统根分区 /），并前置环境 PATH 以确保 ffmpeg 可用
-export PIPELINE_SHARED=${PIPELINE_SHARED:-/path/to/shared/privacy_pipeline_v2}
-export CACHE_DIR=${CACHE_DIR:-/path/to/data_disk/$USER/.cache}
-export PATH="$PIPELINE_SHARED/envs/proto_v2/bin:$PATH"
-export HF_HOME="$CACHE_DIR/hf" PIP_CACHE_DIR="$CACHE_DIR/pip" \
-       TORCHINDUCTOR_CACHE_DIR="$CACHE_DIR/inductor" \
-       TRITON_CACHE_DIR="$CACHE_DIR/triton" TMPDIR="$CACHE_DIR/tmp"
-mkdir -p "$HF_HOME" "$PIP_CACHE_DIR" "$TORCHINDUCTOR_CACHE_DIR" "$TRITON_CACHE_DIR" "$TMPDIR"
+# 配置共享资产目录与大容量数据盘缓存（严禁写满系统根分区 /home 或 /tmp）
+export PIPELINE_SHARED=${PIPELINE_SHARED:-/path/to/shared/video_privacy_anonymization}
+export CACHE_DIR=${CACHE_DIR:-/path/to/data_disk/$USER/.cache/video_privacy_anonymization}
+export PATH="/path/to/conda_env/bin:$PATH"
+source src/setup_env.sh
 
-# 首次运行建议先执行 --help 核对当前分支参数名（完整部署步骤见服务器部署与产线交接手册）
-CUDA_VISIBLE_DEVICES=0 python src/cli_anonymize_v2.py \
-  --video /path/to/input.mp4 \
-  --out-dir /path/to/output_dir \
+# 单命令端到端匿名化（完整部署与冒烟验收见服务器部署与产线交接手册）
+CUDA_VISIBLE_DEVICES=0 python src/cli_anonymize.py \
+  --input /path/to/input.mp4 \
+  --output /path/to/output_dir \
   --ethnicity-preset chinese \
   --match-mode body_build \
-  --auto-caption --prompt-cache "$CACHE_DIR/prompt_cache.json"
+  --auto-caption --prompt-cache "$CACHE_DIR/prompt_cache.pt"
           </div>
         </div>
       </details>
@@ -1228,7 +1225,7 @@ function buildCompactBars(groups, series, maxVal, refLine) {
       const x = startX + si * (bW + 2);
       const y = padT + chartH - h;
       html += `<rect x="${x}" y="${y}" width="${bW}" height="${h}" rx="2" fill="${s.col}" style="cursor:pointer"
-        onmousemove="showTip(event, '<strong>${g.name.replace('\\n',' ')}</strong><br>${s.label}：<b>${val.toFixed(3)}</b>')" onmouseleave="hideTip()"/>`;
+        onmousemove="showTip(event, '<strong>${g.name.replace(/\n/g, ' ')}</strong><br>${s.label}：<b>${val.toFixed(3)}</b>')" onmouseleave="hideTip()"/>`;
       if (g.hl || val >= 0.35 || val === 0) {
         html += `<text x="${x+bW/2}" y="${y-3}" text-anchor="middle" font-size="8.2" font-weight="${g.hl?800:600}" fill="${g.hl?'#1d4ed8':'#475569'}">${val===0?'0':val.toFixed(2)}</text>`;
       }
@@ -1294,7 +1291,7 @@ function renderP8Charts() {
     const h = ((a.val - minV) / (maxV - minV)) * chartH;
     const y = padT + chartH - h;
     svg += `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="4" fill="${a.col}" style="cursor:pointer"
-      onmousemove="showTip(event, '<strong>${a.name.replace('\\n',' ')}</strong><br>12 类人体动作 mAP：<b>${a.val.toFixed(4)}</b>')" onmouseleave="hideTip()"/>`;
+      onmousemove="showTip(event, '<strong>${a.name.replace(/\n/g, ' ')}</strong><br>12 类人体动作 mAP：<b>${a.val.toFixed(4)}</b>')" onmouseleave="hideTip()"/>`;
     svg += `<text x="${x+bw/2}" y="${y-4}" text-anchor="middle" font-size="10" font-weight="${a.hl?800:600}" fill="${a.col}">${a.val.toFixed(3)}</text>`;
     const ls = a.name.split("\n");
     svg += `<text x="${x+bw/2}" y="${H-20}" text-anchor="middle" font-size="9.2" font-weight="${a.hl?800:500}" fill="#1e293b">${ls[0]}</text>`;
@@ -1336,7 +1333,7 @@ function openLightbox(img) {
 function closeLightbox() { document.getElementById("lightbox").classList.remove("open"); }
 
 function copyCli() {
-  const txt = `export PIPELINE_SHARED=\${PIPELINE_SHARED:-/path/to/shared/privacy_pipeline_v2}\nexport CACHE_DIR=\${CACHE_DIR:-/path/to/data_disk/$USER/.cache}\nexport PATH="$PIPELINE_SHARED/envs/proto_v2/bin:$PATH"\nexport HF_HOME="$CACHE_DIR/hf" PIP_CACHE_DIR="$CACHE_DIR/pip" TORCHINDUCTOR_CACHE_DIR="$CACHE_DIR/inductor" TRITON_CACHE_DIR="$CACHE_DIR/triton" TMPDIR="$CACHE_DIR/tmp"\nmkdir -p "$HF_HOME" "$PIP_CACHE_DIR" "$TORCHINDUCTOR_CACHE_DIR" "$TRITON_CACHE_DIR" "$TMPDIR"\nCUDA_VISIBLE_DEVICES=0 python src/cli_anonymize_v2.py --video /path/to/input.mp4 --out-dir /path/to/output_dir --ethnicity-preset chinese --match-mode body_build --auto-caption --prompt-cache "$CACHE_DIR/prompt_cache.json"`;
+  const txt = `export PIPELINE_SHARED=\${PIPELINE_SHARED:-/path/to/shared/video_privacy_anonymization}\nexport CACHE_DIR=\${CACHE_DIR:-/path/to/data_disk/$USER/.cache/video_privacy_anonymization}\nexport PATH="/path/to/conda_env/bin:$PATH"\nsource src/setup_env.sh\nCUDA_VISIBLE_DEVICES=0 python src/cli_anonymize.py --input /path/to/input.mp4 --output /path/to/output_dir --ethnicity-preset chinese --match-mode body_build --auto-caption --prompt-cache "$CACHE_DIR/prompt_cache.pt"`;
   navigator.clipboard.writeText(txt).then(() => {
     const b = document.querySelector("#cliCodeBlock .copy-btn");
     b.textContent = "已复制";
